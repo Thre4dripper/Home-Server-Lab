@@ -20,7 +20,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   storageClassName: ""
   hostPath:
-    path: /home/pi/pendrive/immich
+    path: /home/homelab/pendrive/immich
     type: Directory
   claimRef:
     name: immich-media
@@ -52,7 +52,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   storageClassName: ""
   hostPath:
-    path: /home/pi/k3s-volumes/apps/immich/thumbs
+    path: /home/homelab/k3s-volumes/apps/immich/thumbs
     type: DirectoryOrCreate
   claimRef:
     name: immich-thumbs
@@ -84,7 +84,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   storageClassName: ""
   hostPath:
-    path: /home/pi/k3s-volumes/apps/immich/ml-cache
+    path: /home/homelab/k3s-volumes/apps/immich/ml-cache
     type: DirectoryOrCreate
   claimRef:
     name: immich-ml-cache

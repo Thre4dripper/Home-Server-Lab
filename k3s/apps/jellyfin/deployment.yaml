@@ -52,5 +52,5 @@ spec:
             claimName: jellyfin-cache
         - name: media
           hostPath:
-            path: /home/pi/pendrive
+            path: /home/homelab/pendrive
             type: Directory

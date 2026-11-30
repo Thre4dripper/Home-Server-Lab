@@ -44,8 +44,8 @@ FILEBROWSER_PORT=8080
 TIMEZONE=UTC
 PUID=1000
 PGID=1000
-# Root directory to browse (default: /home/pi)
-SRV_PATH=/home/pi
+# Root directory to browse (default: /home/homelab)
+SRV_PATH=/home/homelab
 MEMORY_LIMIT=256M
 MEMORY_RESERVATION=64M
 EOF
@@ -67,7 +67,7 @@ EOF
 ## Configuration
 
 ### Browsing Different Directories
-By default, FileBrowser browses `/home/pi`. To change this:
+By default, FileBrowser browses `/home/homelab`. To change this:
 
 1. Edit `.env`:
 ```bash
@@ -91,10 +91,10 @@ volumes:
 FileBrowser runs as PUID/PGID (default 1000:1000). Ensure files are accessible:
 ```bash
 # Check ownership
-ls -la /home/pi
+ls -la /home/homelab
 
 # Fix if needed
-sudo chown -R 1000:1000 /home/pi/your-directory
+sudo chown -R 1000:1000 /home/homelab/your-directory
 ```
 
 ## Security Recommendations
@@ -144,7 +144,7 @@ docker compose exec filebrowser /bin/sh
 ### Media Library Access
 Browse your media files:
 ```bash
-SRV_PATH=/home/pi/media
+SRV_PATH=/home/homelab/media
 ```
 
 ### Server Administration
@@ -156,7 +156,7 @@ SRV_PATH=/
 ### Project Files Only
 Limit to specific project:
 ```bash
-SRV_PATH=/home/pi/projects
+SRV_PATH=/home/homelab/projects
 ```
 
 ## Data Persistence

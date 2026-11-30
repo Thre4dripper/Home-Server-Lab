@@ -47,9 +47,9 @@ Samba provides SMB/CIFS file sharing, allowing you to access files on your homel
 
 | Share | Path | Access |
 |-------|------|--------|
-| Public | `/home/pi/shared` | Guest read/write |
-| Media | `/home/pi/media` | Guest read, users write |
-| Documents | `/home/pi/documents` | Authenticated only |
+| Public | `/home/homelab/shared` | Guest read/write |
+| Media | `/home/homelab/media` | Guest read, users write |
+| Documents | `/home/homelab/documents` | Authenticated only |
 
 ## Configuration
 
@@ -70,7 +70,7 @@ Edit `smb.conf` to add or modify shares:
 Then add the volume mount in `docker-compose.yml`:
 ```yaml
 volumes:
-  - /home/pi/myshare:/shares/myshare
+  - /home/homelab/myshare:/shares/myshare
 ```
 
 Restart to apply:
@@ -86,9 +86,9 @@ Edit `.env` to customize:
 |----------|---------|-------------|
 | `CONTAINER_NAME` | samba | Container name |
 | `SMB_PORT` | 445 | SMB port |
-| `SHARE_PATH_1` | /home/pi/shared | Public share path |
-| `SHARE_PATH_2` | /home/pi/media | Media share path |
-| `SHARE_PATH_3` | /home/pi/documents | Documents share path |
+| `SHARE_PATH_1` | /home/homelab/shared | Public share path |
+| `SHARE_PATH_2` | /home/homelab/media | Media share path |
+| `SHARE_PATH_3` | /home/homelab/documents | Documents share path |
 | `PUID/PGID` | 1000 | User/Group ID |
 
 ## User Management
@@ -160,8 +160,8 @@ server min protocol = NT1
 ### Permission denied
 ```bash
 # Ensure share directory permissions
-chmod 775 /home/pi/shared
-chown pi:pi /home/pi/shared
+chmod 775 /home/homelab/shared
+chown pi:pi /home/homelab/shared
 ```
 
 ### Port already in use

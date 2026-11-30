@@ -40,7 +40,7 @@ Dashdot reads `/proc` and `/sys` from the Pi host and renders a clean live dashb
 | `dashdot` | Service (LoadBalancer) | Web UI on port `8120` |
 | `dashdot` | Ingress | Hosts `dashdot.home.ijlalahmad.dev` |
 
-The Deployment mounts the host root filesystem read-only at `/mnt/host`, with `mountPropagation: HostToContainer` so USB drives mounted after the pod started (the pendrive and the NAS disk under `/home/pi`) still show up in the storage widget. It runs privileged so CPU temperatures are readable.
+The Deployment mounts the host root filesystem read-only at `/mnt/host`, with `mountPropagation: HostToContainer` so USB drives mounted after the pod started (the pendrive and the NAS disk under `/home/homelab`) still show up in the storage widget. It runs privileged so CPU temperatures are readable.
 
 ## Prerequisites
 

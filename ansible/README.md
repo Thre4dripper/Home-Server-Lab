@@ -214,7 +214,7 @@ tidied image cache.
 
 Two things make that likely here:
 
-- The disk is shared with `/home/pi/k3s-volumes` — Immich previews, Jellyfin
+- The disk is shared with `/home/homelab/k3s-volumes` — Immich previews, Jellyfin
   media and friends, tens of GB that no GC will ever reclaim. Image growth eats
   into the same space pods need.
 - The images are big. The custom n8n image is ~1.4 GB, and every rebuild leaves

@@ -41,9 +41,9 @@ server:
   # SOURCES — `path` is the path INSIDE the container. These line up exactly
   # with the volumeMounts in deployment.yaml:
   #
-  #   /mnt/pi/home      <- host /home/pi          (read-write)
-  #   /mnt/pi/storage   <- host /home/pi/pendrive (read-write, 256GB USB stick)
-  #   /mnt/pi/nas       <- host /home/pi/nas      (read-write, 10TB USB HDD)
+  #   /mnt/pi/home      <- host /home/homelab          (read-write)
+  #   /mnt/pi/storage   <- host /home/homelab/pendrive (read-write, 256GB USB stick)
+  #   /mnt/pi/nas       <- host /home/homelab/nas      (read-write, 10TB USB HDD)
   #
   # There is deliberately NO source for the host root. Upstream advises against
   # rooting a source at `/` or anything containing /var, and the exclusion list

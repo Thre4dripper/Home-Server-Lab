@@ -116,7 +116,7 @@ services:
       # - /path/to/your/data:/data
 
       # External storage mount
-      - /home/pi/pendrive:/home/node/pendrive
+      - /home/homelab/pendrive:/home/node/pendrive
     # depends_on:
     #   postgres:
     #     condition: service_healthy

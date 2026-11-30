@@ -135,7 +135,7 @@ Every path above is namespaced by user ID — Immich is multi-user by design:
 
 1. **Pendrive mounted** with the media dir present (`type: Directory` PV fails closed otherwise):
    ```bash
-   findmnt /home/pi/pendrive && mkdir -p /home/pi/pendrive/immich
+   findmnt /home/homelab/pendrive && mkdir -p /home/homelab/pendrive/immich
    ```
 2. **Shared Postgres runs the vchord-enabled image** (`tensorchord/vchord-postgres` — see [postgres README](../../databases/postgres/README.md)) and the immich DB exists:
    ```bash
@@ -188,7 +188,7 @@ Constraint: Cloudflare caps request bodies at **100MB** — remote uploads of la
 
 ## Backup (Backrest runbook — configure in the UI)
 
-1. **Mount**: give the Backrest pod visibility of the media tree — add a read-only hostPath volume for `/home/pi/pendrive/immich` (e.g. at `/pendrive-immich`) to `k3s/apps/backrest/deployment.yaml`, mirroring its existing `pendrive-backups` entry. Use `type: Directory` so it fails closed when the pendrive is unmounted.
+1. **Mount**: give the Backrest pod visibility of the media tree — add a read-only hostPath volume for `/home/homelab/pendrive/immich` (e.g. at `/pendrive-immich`) to `k3s/apps/backrest/deployment.yaml`, mirroring its existing `pendrive-backups` entry. Use `type: Directory` so it fails closed when the pendrive is unmounted.
 2. **Repo**: `s3:s3.ap-south-1.amazonaws.com/ijlalahmad-storage-bucket/immich-media` — reuses the AWS credentials already configured in Backrest.
 3. **Plan**: path `/pendrive-immich`, **excludes** `thumbs/` (on SD anyway) and `encoded-video/` — both regenerable. What ships: `library/`, `upload/`, `profile/`.
 4. **DB**: nothing extra. Backrest's pre-snapshot hook runs `pg_dumpall -U postgres`, which dumps **every database in the cluster** — `immich` was included automatically the moment it was created.
@@ -251,7 +251,7 @@ kubectl -n media logs deploy/immich-cloudflared -f
 
 ## Troubleshooting
 
-- **Pod stuck `CreateContainerError` / FailedMount on `immich-media`** → the pendrive isn't mounted (or `/home/pi/pendrive/immich` missing). This is the fail-closed design working. `findmnt /home/pi/pendrive`, fix, pod recovers.
+- **Pod stuck `CreateContainerError` / FailedMount on `immich-media`** → the pendrive isn't mounted (or `/home/homelab/pendrive/immich` missing). This is the fail-closed design working. `findmnt /home/homelab/pendrive`, fix, pod recovers.
 - **CrashLoop on first boot, logs mention `vchord` or `vector`** → extensions not created in the immich DB, or postgres still on the vanilla image. See Prerequisites 2.
 - **Queue errors / jobs stuck** → check the queue store: `kubectl -n media exec deploy/immich-valkey -- valkey-cli info memory | grep maxmemory` — at the 256mb cap writes error (bump `--maxmemory` in `valkey-deployment.yaml` if the library has grown huge).
 - **Uploads fail from remote exactly at ~100MB** → Cloudflare cap; use the LAN URL (auto-switch) or Twingate.

@@ -38,7 +38,7 @@ A complete DevOps platform that enables teams to collaborate on code, deploy app
 
 1. **Configure the installation**:
    ```bash
-   cd /home/pi/Home-Server-Lab/gitlab
+   cd /home/homelab/Home-Server-Lab/gitlab
    nano .env  # Edit configuration as needed
    ```
 

@@ -27,7 +27,7 @@ step()    { echo -e "\n${CYAN}${BOLD}══════════════�
             echo -e "${CYAN}${BOLD}══════════════════════════════════════════════════${NC}\n"; }
 ask_yn()  { local msg="$1" def="${2:-y}"; echo -en "${CYAN}  $msg [${def}]: ${NC}"; local v; IFS= read -r v; v="${v:-$def}"; [[ "$v" =~ ^[Yy] ]]; }
 
-SEALED_SECRETS_KEY_BACKUP="/home/pi/sealed-secrets-backup/master-sealing-key.yaml"
+SEALED_SECRETS_KEY_BACKUP="/home/homelab/sealed-secrets-backup/master-sealing-key.yaml"
 CERT_FILE="$REPO_ROOT/infra/sealed-secrets/public-cert.pem"
 CONTROLLER_NAME="sealed-secrets-controller"
 CONTROLLER_NS="kube-system"
@@ -80,7 +80,7 @@ check_preflight() {
 
   echo ""
   echo -e "  ${BOLD}Host data directories:${NC}"
-  for dir in /home/pi/k3s-volumes/apps /home/pi/k3s-volumes/databases; do
+  for dir in /home/homelab/k3s-volumes/apps /home/homelab/k3s-volumes/databases; do
     if [[ -d "$dir" ]]; then
       local free; free=$(df -BG "$dir" | awk 'NR==2{print $4}')
       ok "$dir  ($free free)"
@@ -291,7 +291,7 @@ print_summary() {
   echo -e "  ${YELLOW}Remember:${NC}"
   echo "  • Laptop DNS should be set to $NODE_IP (Pi-hole) only"
   echo "  • If sealing key was NEW, re-seal all secrets: scripts/seal.sh --all"
-  echo "  • Backup the sealing key: /home/pi/sealed-secrets-backup/master-sealing-key.yaml"
+  echo "  • Backup the sealing key: /home/homelab/sealed-secrets-backup/master-sealing-key.yaml"
   echo ""
 }
 

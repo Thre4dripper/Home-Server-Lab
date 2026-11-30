@@ -8,7 +8,7 @@ A dual-stack homelab: **the same services modelled twice**, once for prototyping
 
 - `docker/` — 28 self-contained Compose services. Each directory is standalone: `docker-compose.yml`, `.env.example`, its own ~200-line `setup.sh`, `README.md`. There is **no shared library** between Docker services.
 - `k3s/` — 16 apps + 4 databases + bootstrap infra, reconciled by ArgoCD. Flat manifests per directory, plus a thin `setup.sh` that sources a shared control library.
-- `ansible/` — builds the host itself (base packages, docker, k3s, kubectl, helm, kubeseal). Single host `homelab-pi`.
+- `ansible/` — builds the host itself (base packages, docker, k3s, kubectl, helm, kubeseal). Single host `homelab`.
 
 The intended workflow is to prototype a service in `docker/`, then promote the working configuration to `k3s/`.
 
@@ -138,7 +138,7 @@ Keep `secret.yaml` locally for re-sealing; seal with `./setup.sh seal` or `k3s/s
 
 - **Domains**: every externally-reachable service is `<name>.home.ijlalahmad.dev`, routed by a Traefik `IngressRoute` on the `websecure` entrypoint with the shared `wildcard-home-ijlalahmad-dev-tls` secret. `ingress.yaml` is the source of truth; the `DOMAIN` variable in `setup.sh` is **display-only** (used in terminal output), as is `EXTERNAL_PORT`. Keep them in sync with the manifest anyway — drift here is what stale `.lan` values were.
 - **Non-HTTP services** (MongoDB, Redis) use `IngressRouteTCP` in the `traefik` namespace with dedicated entrypoints declared in `k3s/infra/traefik/values.yaml`. Cross-namespace refs work because Traefik runs with `allowCrossNamespace: true`.
-- **Storage**: hostPath PVs under `/home/pi/k3s-volumes/{apps,databases}/<name>`, `persistentVolumeReclaimPolicy: Retain`, `storageClassName: ""`, usually pre-bound with an explicit `claimRef`. Not dynamic provisioning.
+- **Storage**: hostPath PVs under `/home/homelab/k3s-volumes/{apps,databases}/<name>`, `persistentVolumeReclaimPolicy: Retain`, `storageClassName: ""`, usually pre-bound with an explicit `claimRef`. Not dynamic provisioning.
 - **Namespaces** are pre-created in `k3s/base/namespaces`: `automation`, `dashboard-network`, `databases`, `downloads`, `file-management`, `git`, `media`, `monitoring`.
 - **Pi budget**: 8 GB total. Every container should carry `resources.requests`/`limits`, and database configs are hand-tuned for the box (Postgres `shared_buffers 64MB`, MySQL `innodb_buffer_pool_size 128M`, Redis `maxmemory 256mb`, Mongo WiredTiger cache `0.25GB`, all `max_connections 50`). Infra workloads use `priorityClassName: homelab-infra`. Don't raise a limit without accounting for what it displaces.
 - **ARM64 only.** Any new image must have a native arm64 tag — QEMU emulation is not acceptable here.

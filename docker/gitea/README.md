@@ -37,7 +37,7 @@ A lightweight, self-hosted Git service with web interface, similar to GitHub but
 
 1. **Configure the installation**:
    ```bash
-   cd /home/pi/Home-Server-Lab/gitea
+   cd /home/homelab/Home-Server-Lab/gitea
    nano .env  # Edit configuration as needed
    ```
 

@@ -15,7 +15,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   storageClassName: ""
   hostPath:
-    path: /home/pi/k3s-volumes/apps/vaultwarden/data
+    path: /home/homelab/k3s-volumes/apps/vaultwarden/data
     type: DirectoryOrCreate
   claimRef:
     name: vaultwarden-data

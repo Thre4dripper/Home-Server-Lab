@@ -20,7 +20,7 @@ spec:
   storageClassName: ""
   persistentVolumeReclaimPolicy: Retain
   hostPath:
-    path: /home/pi/k3s-volumes/apps/filebrowser-quantum/data
+    path: /home/homelab/k3s-volumes/apps/filebrowser-quantum/data
     type: DirectoryOrCreate
   claimRef:
     name: filebrowser-quantum-data

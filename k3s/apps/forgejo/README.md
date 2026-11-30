@@ -53,7 +53,7 @@ CI runs on a **separate runner Deployment** that talks to the *host* Docker daem
 | `forgejo-runner-data-pvc` | PV + PVC (1Gi) | `.runner` registration file + workspace |
 | `forgejo-runner-secret` | SealedSecret | One-time runner registration token |
 
-Storage is a `Retain` hostPath PV at `/home/pi/k3s-volumes/apps/forgejo`.
+Storage is a `Retain` hostPath PV at `/home/homelab/k3s-volumes/apps/forgejo`.
 
 ## Prerequisites
 

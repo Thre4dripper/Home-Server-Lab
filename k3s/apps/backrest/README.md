@@ -36,16 +36,16 @@ Web UI for [Restic](https://restic.net/) that manages all cluster backups. Backr
 | `backrest` | IngressRoute | `backrest.home.ijlalahmad.dev` |
 | `backrest` | ServiceAccount | Identity for kubectl exec hooks |
 | `backrest-db-exec` | ClusterRole | `pods/exec` on database pods |
-| `backrest-data` | PVC | Backrest config + DB dump staging at `/home/pi/k3s-volumes/apps/backrest` |
+| `backrest-data` | PVC | Backrest config + DB dump staging at `/home/homelab/k3s-volumes/apps/backrest` |
 
 ### Volume mounts
 
 | Container path | Host path | Mode |
 |---|---|---|
-| `/data` | `/home/pi/k3s-volumes/apps/backrest` (PVC) | RW — config + staging |
-| `/k3s-volumes` | `/home/pi/k3s-volumes` | RO — backup source |
-| `/pendrive-backups` | `/home/pi/pendrive/backups` | RW — restic repo (the directory *is* the repo) |
-| `/immich-data` | `/home/pi/pendrive/immich` | RO — Immich library, backup source |
+| `/data` | `/home/homelab/k3s-volumes/apps/backrest` (PVC) | RW — config + staging |
+| `/k3s-volumes` | `/home/homelab/k3s-volumes` | RO — backup source |
+| `/pendrive-backups` | `/home/homelab/pendrive/backups` | RW — restic repo (the directory *is* the repo) |
+| `/immich-data` | `/home/homelab/pendrive/immich` | RO — Immich library, backup source |
 | `/usr/local/bin/kubectl` | `/usr/local/bin/kubectl` | RO — for hook scripts |
 
 ## What Gets Backed Up
@@ -54,7 +54,7 @@ Three plans, all daily at 03:00 IST:
 
 | Plan | Repo | Source |
 |---|---|---|
-| `homelab-plan` | `pendrive-repo` (`/home/pi/pendrive/backups`) | `/k3s-volumes` + DB dumps |
+| `homelab-plan` | `pendrive-repo` (`/home/homelab/pendrive/backups`) | `/k3s-volumes` + DB dumps |
 | `s3-plan` | `s3-repo` (S3, off-site) | Same as `homelab-plan` |
 | `immich-plan` | `immich-repo` (S3, off-site) | Immich library (`/immich-data`), minus regenerable thumbnails and encoded video |
 
@@ -88,7 +88,7 @@ Then open `https://backrest.home.ijlalahmad.dev` and follow the in-script config
 | File | Contents |
 |---|---|
 | `deployment.yaml` | Backrest container with all hostPath + PVC mounts |
-| `pvc.yaml` | 1Gi PVC at `/home/pi/k3s-volumes/apps/backrest` |
+| `pvc.yaml` | 1Gi PVC at `/home/homelab/k3s-volumes/apps/backrest` |
 | `service.yaml` | ClusterIP on port `9898` |
 | `ingress.yaml` | Traefik IngressRoute (HTTPS) |
 | `rbac.yaml` | ServiceAccount + ClusterRole for kubectl exec |
@@ -112,20 +112,20 @@ Then open `https://backrest.home.ijlalahmad.dev` and follow the in-script config
 apt install restic
 
 # List snapshots (the pendrive's backups/ directory is the repo itself)
-restic -r /home/pi/pendrive/backups snapshots
+restic -r /home/homelab/pendrive/backups snapshots
 
 # Restore all app volumes into a staging dir, then copy back what you need
 # with the affected apps disabled
-restic -r /home/pi/pendrive/backups \
-  restore latest:/k3s-volumes --target /home/pi/restore/k3s-volumes
+restic -r /home/homelab/pendrive/backups \
+  restore latest:/k3s-volumes --target /home/homelab/restore/k3s-volumes
 
 # Restore MongoDB
-restic -r /home/pi/pendrive/backups \
+restic -r /home/homelab/pendrive/backups \
   dump latest /k3s-volumes/apps/backrest/db-dumps/mongo.archive \
   | mongorestore --uri="mongodb://..." --archive
 
 # Restore PostgreSQL
-restic -r /home/pi/pendrive/backups \
+restic -r /home/homelab/pendrive/backups \
   dump latest /k3s-volumes/apps/backrest/db-dumps/postgres.sql \
   | psql -U postgres
 ```

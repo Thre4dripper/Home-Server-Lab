@@ -390,13 +390,13 @@ STORAGE_SIZE=""
 if ask_yn "Does this app need persistent storage?" "y"; then
   HAS_PVC=true
   echo -e "  Storage backends:"
-  echo "    1) apps      — /home/pi/k3s-volumes/apps        (default for application state)"
-  echo "    2) databases — /home/pi/k3s-volumes/databases   (for database engines)"
+  echo "    1) apps      — /home/homelab/k3s-volumes/apps        (default for application state)"
+  echo "    2) databases — /home/homelab/k3s-volumes/databases   (for database engines)"
   prompt "Pick [1/2]: "
   choice=""; IFS= read -r choice
   case "$choice" in
-    2) STORAGE_PATH="/home/pi/k3s-volumes/databases" ;;
-    *) STORAGE_PATH="/home/pi/k3s-volumes/apps" ;;
+    2) STORAGE_PATH="/home/homelab/k3s-volumes/databases" ;;
+    *) STORAGE_PATH="/home/homelab/k3s-volumes/apps" ;;
   esac
   ask STORAGE_SIZE "Storage size (e.g. 2Gi)" "2Gi"
 fi

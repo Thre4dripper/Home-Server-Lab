@@ -40,7 +40,7 @@ spec:
             # dperson/samba reads USER="username;password" to create the OS user
             # and register with smbpasswd on every container start
             - name: USER
-              value: "pi;$(SAMBA_PASS)"
+              value: "homelab;$(SAMBA_PASS)"
           volumeMounts:
             - name: smb-conf
               mountPath: /etc/samba/smb.conf
@@ -69,11 +69,11 @@ spec:
         # (same on-disk location aria2 + bitcomet write into).
         - name: public
           hostPath:
-            path: /home/pi/pendrive/downloads
+            path: /home/homelab/pendrive/downloads
             type: DirectoryOrCreate
         # Private share exposes the entire pendrive root for authenticated
         # access to course folders, fastapi, etc.
         - name: private
           hostPath:
-            path: /home/pi/pendrive
+            path: /home/homelab/pendrive
             type: Directory

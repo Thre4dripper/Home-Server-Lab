@@ -21,7 +21,7 @@ services:
 
       # Root directory to browse (entire server by default)
       # Change SRV_PATH in .env to browse a specific directory instead
-      - ${SRV_PATH:-/home/pi}:/srv
+      - ${SRV_PATH:-/home/homelab}:/srv
 
       # Optional: Mount additional directories
       # - /mnt:/mnt:ro  # External drives (read-only)

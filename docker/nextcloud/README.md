@@ -84,7 +84,7 @@ Edit the `.env` file to customize:
 - `NEXTCLOUD_DOMAIN` - **Required**: Your domain name for SSL certificates
 - `PI_IP` - Server IP (auto-detected by setup script)
 - `TZ` - Timezone setting
-- `EXTERNAL_STORAGE_PATH` - Path to external storage (e.g., `/home/pi/pendrive`)
+- `EXTERNAL_STORAGE_PATH` - Path to external storage (e.g., `/home/homelab/pendrive`)
 - `NEXTCLOUD_UPLOAD_LIMIT` - Maximum upload size (default: 16G)
 - `NEXTCLOUD_MEMORY_LIMIT` - PHP memory limit (default: 512M)
 - `NEXTCLOUD_MAX_TIME` - PHP max execution time (default: 3600)
@@ -398,4 +398,4 @@ docker compose up -d
 - **Cooling**: Ensure proper ventilation for sustained performance
 - **Power Supply**: Use adequate power supply to prevent crashes
 - **Network**: Gigabit Ethernet recommended for file transfers</content>
-<parameter name="filePath">/home/pi/Home-Server-Lab/nextcloud/README.md
+<parameter name="filePath">/home/homelab/Home-Server-Lab/nextcloud/README.md

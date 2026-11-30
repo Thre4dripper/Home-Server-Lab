@@ -29,7 +29,7 @@ ownCloud provides a secure, self-hosted file sync and share solution. Access you
 
 1. **Configure Environment**:
    ```bash
-   cd /home/pi/Home-Server-Lab/owncloud
+   cd /home/homelab/Home-Server-Lab/owncloud
    cp .env.example .env
    nano .env
    ```

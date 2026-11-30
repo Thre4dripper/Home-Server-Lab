@@ -20,7 +20,7 @@ spec:
       labels:
         app: filebrowser-quantum
     spec:
-      # /home/pi, the pendrive and the NAS disk hold files owned by several
+      # /home/homelab, the pendrive and the NAS disk hold files owned by several
       # UIDs (pi, root, and the exFAT mounts' own ownership), so the pod runs as
       # root to read and write all of them. It no longer sees anything outside
       # those three trees — the host-root mount was removed.
@@ -72,7 +72,7 @@ spec:
               mountPath: /home/filebrowser/data
             # HostToContainer propagation on all three: the pendrive and the
             # NAS disk are separate filesystems the host mounts at
-            # /home/pi/pendrive and /home/pi/nas (fstab, by UUID, nofail), and
+            # /home/homelab/pendrive and /home/homelab/nas (fstab, by UUID, nofail), and
             # without propagation a pod that outlives an unplug/replug keeps
             # looking at the empty directory underneath the mount instead of
             # the drive.
@@ -121,13 +121,13 @@ spec:
             claimName: filebrowser-quantum-data
         - name: host-home
           hostPath:
-            path: /home/pi
+            path: /home/homelab
             type: Directory
         - name: host-storage
           hostPath:
-            path: /home/pi/pendrive
+            path: /home/homelab/pendrive
             type: DirectoryOrCreate
         - name: host-nas
           hostPath:
-            path: /home/pi/nas
+            path: /home/homelab/nas
             type: DirectoryOrCreate

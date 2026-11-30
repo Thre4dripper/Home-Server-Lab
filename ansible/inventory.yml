@@ -9,9 +9,9 @@ all:
   children:
     homelab_servers:
       hosts:
-        homelab-pi:
+        homelab:
           ansible_host: 192.168.0.108
-          ansible_user: pi
+          ansible_user: homelab
 
         # Or use localhost for the current machine:
         # localhost:

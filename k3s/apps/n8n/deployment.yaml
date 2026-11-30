@@ -202,15 +202,15 @@ spec:
         # AWS credentials directory from pi home
         - name: aws-config
           hostPath:
-            path: /home/pi/.aws
+            path: /home/homelab/.aws
             type: DirectoryOrCreate
         # rclone config directory
         - name: rclone-config
           hostPath:
-            path: /home/pi/.config/rclone
+            path: /home/homelab/.config/rclone
             type: DirectoryOrCreate
         # SSH keys
         - name: ssh-keys
           hostPath:
-            path: /home/pi/.ssh
+            path: /home/homelab/.ssh
             type: DirectoryOrCreate

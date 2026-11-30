@@ -53,7 +53,7 @@ main "$@"
 #    backend re-applies it to the admin account on every start while
 #    auth.adminPassword is set. Rotate it by resealing the secret instead.
 #
-# 3. Expect the FIRST START TO BE SLOW. The initial index walks /home/pi and the
+# 3. Expect the FIRST START TO BE SLOW. The initial index walks /home/homelab and the
 #    external drive. A few minutes is normal on a Pi 5 and the UI is usable
 #    (just incomplete) while it runs.
 #    Watch it with:  ./setup.sh logs
@@ -66,8 +66,8 @@ main "$@"
 # -----------------------------------------------------------------------------
 #   Source     Container path      Host path           Mode
 #   ------     --------------      ---------           ----
-#   Home       /mnt/pi/home        /home/pi            read-write
-#   Storage    /mnt/pi/storage     /home/pi/pendrive   read-write
+#   Home       /mnt/pi/home        /home/homelab            read-write
+#   Storage    /mnt/pi/storage     /home/homelab/pendrive   read-write
 #
 # There is deliberately no source for the host root; an earlier revision mounted
 # / read-only and it was removed. See the README.
@@ -126,13 +126,13 @@ main "$@"
 # Migrating from the old filebrowser
 # -----------------------------------------------------------------------------
 # k3s/apps/filebrowser stores its v1 database at
-# /home/pi/k3s-volumes/apps/filebrowser/database/filebrowser.db
+# /home/homelab/k3s-volumes/apps/filebrowser/database/filebrowser.db
 #
 # To import its users and shares, point server.database.migrateFrom at a COPY of
 # that file placed on this app's data volume, then restart once:
 #
-#   sudo cp /home/pi/k3s-volumes/apps/filebrowser/database/filebrowser.db \
-#           /home/pi/k3s-volumes/apps/filebrowser-quantum/data/legacy.db
+#   sudo cp /home/homelab/k3s-volumes/apps/filebrowser/database/filebrowser.db \
+#           /home/homelab/k3s-volumes/apps/filebrowser-quantum/data/legacy.db
 #   # config/config.yaml: server.database.migrateFrom: "/home/filebrowser/data/legacy.db"
 #   ./setup.sh deploy
 #
@@ -146,7 +146,7 @@ main "$@"
 # If search results go stale or the index is corrupted:
 #
 #   ./setup.sh disable          # stop the writer, commit + push
-#   sudo rm -rf /home/pi/k3s-volumes/apps/filebrowser-quantum/data/cache/sql
+#   sudo rm -rf /home/homelab/k3s-volumes/apps/filebrowser-quantum/data/cache/sql
 #   ./setup.sh enable
 #
 # Leave data/filebrowser.sqlite alone — that holds users, shares and settings.

@@ -21,7 +21,7 @@ kubelet-arg:
   # neighbourhood as the 90% nodefs eviction threshold — so the first sign of
   # a full disk would be evicted pods, not a tidied image cache.
   #
-  # The disk here is shared with /home/pi/k3s-volumes (Immich previews,
+  # The disk here is shared with /home/homelab/k3s-volumes (Immich previews,
   # Jellyfin, ~60GB), so image growth eats into headroom that pods need. And
   # the images are large: every n8n rebuild leaves a ~1.4GB layer stack behind
   # that nothing references once the deployment moves to the new digest.

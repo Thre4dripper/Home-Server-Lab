@@ -101,17 +101,17 @@ spec:
         # All k3s app + database volumes on the SD card
         - name: k3s-volumes
           hostPath:
-            path: /home/pi/k3s-volumes
+            path: /home/homelab/k3s-volumes
             type: Directory
         # Pendrive — restic repo destination
         - name: pendrive-backups
           hostPath:
-            path: /home/pi/pendrive/backups
+            path: /home/homelab/pendrive/backups
             type: Directory
         # Immich volume on the pendrive (read-only)
         - name: immich-data
           hostPath:
-            path: /home/pi/pendrive/immich
+            path: /home/homelab/pendrive/immich
             type: Directory
         # kubectl binary from the host node (k3s installs it at this path)
         - name: kubectl-bin

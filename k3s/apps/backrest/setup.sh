@@ -47,7 +47,7 @@ main "$@"
 #    snapshots, so a snapshot survives only if BOTH policies keep it.
 #
 #    pendrive-repo   (local, on the pendrive)
-#      URI:    /pendrive-backups         (host: /home/pi/pendrive/backups)
+#      URI:    /pendrive-backups         (host: /home/homelab/pendrive/backups)
 #      Forget: at most every 5 days — keep daily=14, weekly=6, monthly=4
 #      Prune:  0 0 */3 * *  (every 3 days), max unused 10%
 #      Check:  0 0 1 * *    (1st of the month)
@@ -98,7 +98,7 @@ main "$@"
 #             (on snapshot success, snapshot end and any error).
 #
 #    immich-plan   → immich-repo
-#      Paths:     /immich-data            (host: /home/pi/pendrive/immich)
+#      Paths:     /immich-data            (host: /home/homelab/pendrive/immich)
 #      Excludes:  /immich-data/backups, /immich-data/encoded-video,
 #                 /immich-data/thumbs     (all regenerable by Immich)
 #      Hooks:     Discord notification only — no DB dump; Immich's metadata
@@ -229,20 +229,20 @@ main "$@"
 # PVC), not under /data/db-dumps.
 #
 # List snapshots:
-#   restic -r /home/pi/pendrive/backups snapshots
+#   restic -r /home/homelab/pendrive/backups snapshots
 #
 # Restore all app volumes (into a staging dir — copy back what you need with
 # the affected apps disabled, rather than restoring over live data):
-#   restic -r /home/pi/pendrive/backups \
-#     restore latest:/k3s-volumes --target /home/pi/restore/k3s-volumes
+#   restic -r /home/homelab/pendrive/backups \
+#     restore latest:/k3s-volumes --target /home/homelab/restore/k3s-volumes
 #
 # Restore MongoDB:
-#   restic -r /home/pi/pendrive/backups \
+#   restic -r /home/homelab/pendrive/backups \
 #     dump latest /k3s-volumes/apps/backrest/db-dumps/mongo.archive \
 #     | mongorestore --uri="mongodb://..." --archive
 #
 # Restore PostgreSQL:
-#   restic -r /home/pi/pendrive/backups \
+#   restic -r /home/homelab/pendrive/backups \
 #     dump latest /k3s-volumes/apps/backrest/db-dumps/postgres.sql \
 #     | psql -U postgres
 #
@@ -255,9 +255,9 @@ main "$@"
 #     | gunzip | psql -U postgres
 #
 # Restore FileBrowser Quantum (users, shares, settings, activity log):
-#   restic -r /home/pi/pendrive/backups \
+#   restic -r /home/homelab/pendrive/backups \
 #     dump latest /k3s-volumes/apps/backrest/db-dumps/filebrowser-quantum.sqlite \
-#     > /home/pi/k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite
+#     > /home/homelab/k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite
 #   # ./setup.sh disable first (ArgoCD-safe), restore, then enable.
 #   # rm -f filebrowser.sqlite-journal filebrowser.sqlite-wal
 #   # filebrowser.sqlite-shm in that directory — a leftover sidecar from the
@@ -270,9 +270,9 @@ main "$@"
 #   #   dump latest /k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite
 #
 # Restore Vaultwarden (the vault is the whole data dir, not just the db):
-#   restic -r /home/pi/pendrive/backups \
+#   restic -r /home/homelab/pendrive/backups \
 #     restore latest:/k3s-volumes/apps/vaultwarden \
-#     --target /home/pi/restore/vaultwarden
+#     --target /home/homelab/restore/vaultwarden
 #   # ./setup.sh disable vaultwarden first, then in the restored data/ dir:
 #   #   if it has db_YYYYMMDD_HHMMSS.sqlite3 files (written by the hook),
 #   #   use the newest one:
@@ -280,5 +280,5 @@ main "$@"
 #   #     rm -f db.sqlite3-wal db.sqlite3-shm   # MUST go or the db tears
 #   #   if it has none (snapshot predates the hook step), keep db.sqlite3
 #   #   AND db.sqlite3-wal together — the WAL holds the most recent writes.
-#   # Copy data/ back to /home/pi/k3s-volumes/apps/vaultwarden/ and enable.
+#   # Copy data/ back to /home/homelab/k3s-volumes/apps/vaultwarden/ and enable.
 #   # attachments/, sends/ and rsa_key.pem come back with the directory.

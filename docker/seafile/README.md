@@ -31,7 +31,7 @@ This is the **official Seafile Pro Edition setup** with enterprise features, fre
 
 1. **Configure Environment**:
    ```bash
-   cd /home/pi/Home-Server-Lab/seafile
+   cd /home/homelab/Home-Server-Lab/seafile
    cp .env.example .env
    nano .env
    ```

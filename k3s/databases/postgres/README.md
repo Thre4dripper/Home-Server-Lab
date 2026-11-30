@@ -49,7 +49,7 @@ Currently backs **Forgejo**, **n8n** and **Immich**; new apps get their own role
 | `postgres-init` | ConfigMap | `postgresql.conf` + `01-init.sql` bootstrap |
 | `postgres-secret` | SealedSecret | `POSTGRES_PASSWORD` (superuser) |
 
-The PV is `Retain` with hostPath `/home/pi/k3s-volumes/databases/postgres`.
+The PV is `Retain` with hostPath `/home/homelab/k3s-volumes/databases/postgres`.
 
 ## Connecting
 

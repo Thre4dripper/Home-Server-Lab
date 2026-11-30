@@ -18,7 +18,7 @@ services:
       - ${DATA_PATH:-./data}:/data
 
       # Pendrive mount for local storage access
-      - /home/pi/pendrive:/pendrive
+      - /home/homelab/pendrive:/pendrive
 
       # Optional: Mount host directories for backup/sync
       # - /path/to/local/backup:/backup:ro

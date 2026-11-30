@@ -57,7 +57,7 @@ Leave all three in place unless you actually intend to run MySQL.
 
 Only if you genuinely need MySQL:
 
-1. **Create a PVC** — copy `../postgres/pvc.yaml`, rename to `mysql-pv` / `mysql-pvc`, and point the hostPath at `/home/pi/k3s-volumes/databases/mysql`.
+1. **Create a PVC** — copy `../postgres/pvc.yaml`, rename to `mysql-pv` / `mysql-pvc`, and point the hostPath at `/home/homelab/k3s-volumes/databases/mysql`.
 2. **Seal the root password**:
    ```bash
    cd k3s/databases/mysql

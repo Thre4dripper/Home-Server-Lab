@@ -73,14 +73,14 @@ cmd_setup() {
     local host_ip; host_ip=$(get_host_ip)
 
     # Create shared directories
-    mkdir -p "${SHARE_PATH_1:-/home/pi/shared}"
-    mkdir -p "${SHARE_PATH_2:-/home/pi/media}"
-    mkdir -p "${SHARE_PATH_3:-/home/pi/documents}"
+    mkdir -p "${SHARE_PATH_1:-/home/homelab/shared}"
+    mkdir -p "${SHARE_PATH_2:-/home/homelab/media}"
+    mkdir -p "${SHARE_PATH_3:-/home/homelab/documents}"
     mkdir -p samba_private
 
-    chmod 775 "${SHARE_PATH_1:-/home/pi/shared}"
-    chmod 775 "${SHARE_PATH_2:-/home/pi/media}"
-    chmod 770 "${SHARE_PATH_3:-/home/pi/documents}"
+    chmod 775 "${SHARE_PATH_1:-/home/homelab/shared}"
+    chmod 775 "${SHARE_PATH_2:-/home/homelab/media}"
+    chmod 770 "${SHARE_PATH_3:-/home/homelab/documents}"
     print_success "Shared directories ready"
 
     print_status "Starting ${SERVICE_NAME}..."

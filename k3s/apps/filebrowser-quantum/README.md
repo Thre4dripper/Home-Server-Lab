@@ -41,9 +41,9 @@ FileBrowser](#decommissioning-the-old-filebrowser).
 
 | Source | Container path | Host path | Mode |
 |---|---|---|---|
-| **Home** | `/mnt/pi/home` | `/home/pi` | read-write |
-| **Storage** | `/mnt/pi/storage` | `/home/pi/pendrive` | read-write |
-| **NAS** | `/mnt/pi/nas` | `/home/pi/nas` | read-write |
+| **Home** | `/mnt/pi/home` | `/home/homelab` | read-write |
+| **Storage** | `/mnt/pi/storage` | `/home/homelab/pendrive` | read-write |
+| **NAS** | `/mnt/pi/nas` | `/home/homelab/nas` | read-write |
 
 ### Host-side mounts
 
@@ -52,8 +52,8 @@ on the Pi carries one line per disk, keyed by filesystem UUID so the `/dev/sdX`
 letter the kernel hands out at boot does not matter:
 
 ```
-UUID=FAF5-667F /home/pi/pendrive exfat defaults,nofail,uid=1000,gid=1004,umask=000 0 0
-UUID=6AD0-717D /home/pi/nas      exfat defaults,nofail,uid=1000,gid=1004,umask=000 0 0
+UUID=FAF5-667F /home/homelab/pendrive exfat defaults,nofail,uid=1000,gid=1004,umask=000 0 0
+UUID=6AD0-717D /home/homelab/nas      exfat defaults,nofail,uid=1000,gid=1004,umask=000 0 0
 ```
 
 `nofail` keeps the Pi booting when a drive is absent, and systemd mounts the
@@ -105,8 +105,8 @@ carries the identical rule, and `~/k3s-volumes` gets the same treatment.
 ### Mount propagation
 
 All three hostPath mounts use `mountPropagation: HostToContainer`. The pendrive
-and the NAS are separate filesystems the host mounts at `/home/pi/pendrive` and
-`/home/pi/nas`; without propagation a pod that outlives an unplug/replug keeps
+and the NAS are separate filesystems the host mounts at `/home/homelab/pendrive` and
+`/home/homelab/nas`; without propagation a pod that outlives an unplug/replug keeps
 reading the empty directory *underneath* the mountpoint rather than the drive.
 This was previously set only on the root mount, which is the mount that got
 removed.
@@ -182,7 +182,7 @@ you would rather manage it in the UI. Other users are unaffected.
 
 ### The first start is slow
 
-The initial index walks `/home/pi`, the pendrive and the NAS. A few minutes is
+The initial index walks `/home/homelab`, the pendrive and the NAS. A few minutes is
 normal on a Pi 5 — it was ten before the root filesystem source was dropped.
 The UI works throughout, it is just missing search results for paths not yet
 reached. Watch progress with `./setup.sh logs`. The NAS is nearly empty today
@@ -263,7 +263,7 @@ separate list entries.
 
 ```bash
 ./setup.sh disable          # stop the writer, then commit + push
-sudo rm -rf /home/pi/k3s-volumes/apps/filebrowser-quantum/data/cache/sql
+sudo rm -rf /home/homelab/k3s-volumes/apps/filebrowser-quantum/data/cache/sql
 ./setup.sh enable
 ```
 
@@ -300,7 +300,7 @@ path.
 ## State, backup and restore
 
 Everything the app owns lives on one 5Gi PVC at
-`/home/pi/k3s-volumes/apps/filebrowser-quantum/data`:
+`/home/homelab/k3s-volumes/apps/filebrowser-quantum/data`:
 
 | Path | Size | What it is | Precious? |
 |---|---|---|---|
@@ -351,11 +351,11 @@ already uses.
 
 ```bash
 ./setup.sh disable          # commit + push — ArgoCD-safe way to stop the writer
-restic -r /home/pi/pendrive/backups/restic-repo \
+restic -r /home/homelab/pendrive/backups/restic-repo \
   dump latest /data/db-dumps/filebrowser-quantum.sqlite \
-  > /home/pi/k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite
-rm -f /home/pi/k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite-wal \
-      /home/pi/k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite-shm
+  > /home/homelab/k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite
+rm -f /home/homelab/k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite-wal \
+      /home/homelab/k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite-shm
 ./setup.sh enable
 ```
 
@@ -448,7 +448,7 @@ Removing the entry deletes the ArgoCD Application, and the
 `resources-finalizer` on the ApplicationSet template cascades that into
 deleting the Deployment, Service, IngressRoute and both PVCs. **The data
 survives**: both PVs are `Retain`, so
-`/home/pi/k3s-volumes/apps/filebrowser/` stays on disk with
+`/home/homelab/k3s-volumes/apps/filebrowser/` stays on disk with
 `config/settings.json` and `database/filebrowser.db` — 76KB holding the v1
 users and share links. The PVs are left `Released`; delete them by hand if you
 want them out of `kubectl get pv`.
@@ -459,8 +459,8 @@ it is the only copy of the v1 accounts. If you ever want them in Quantum, point
 restart once:
 
 ```bash
-sudo cp /home/pi/k3s-volumes/apps/filebrowser/database/filebrowser.db \
-        /home/pi/k3s-volumes/apps/filebrowser-quantum/data/legacy.db
+sudo cp /home/homelab/k3s-volumes/apps/filebrowser/database/filebrowser.db \
+        /home/homelab/k3s-volumes/apps/filebrowser-quantum/data/legacy.db
 # config/config.yaml: server.database.migrateFrom: "/home/filebrowser/data/legacy.db"
 ./setup.sh deploy
 ```
@@ -483,7 +483,7 @@ layouts, so per-user scopes need revisiting by hand regardless.
 
 ## Notes
 
-- **Runs as root** (`runAsUser: 0`). `/home/pi` and the two exFAT drives hold
+- **Runs as root** (`runAsUser: 0`). `/home/homelab` and the two exFAT drives hold
   files owned by several UIDs, and the app has to write all of them. What
   constrains it is the mount list, not the UID — since the root mount was
   removed there is nothing outside those three trees to reach.

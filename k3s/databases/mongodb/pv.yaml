@@ -18,7 +18,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   storageClassName: ""
   hostPath:
-    path: /home/pi/k3s-volumes/databases/mongodb/mongodb-0
+    path: /home/homelab/k3s-volumes/databases/mongodb/mongodb-0
     type: DirectoryOrCreate
   claimRef:
     namespace: databases

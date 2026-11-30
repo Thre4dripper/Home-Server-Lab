@@ -10,7 +10,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   storageClassName: ""
   hostPath:
-    path: /home/pi/k3s-volumes/apps/forgejo
+    path: /home/homelab/k3s-volumes/apps/forgejo
     type: DirectoryOrCreate
   claimRef:
     name: forgejo-data-pvc

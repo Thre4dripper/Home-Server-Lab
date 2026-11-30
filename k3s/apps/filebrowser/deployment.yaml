@@ -53,5 +53,5 @@ spec:
             claimName: filebrowser-database
         - name: srv
           hostPath:
-            path: /home/pi
+            path: /home/homelab
             type: Directory

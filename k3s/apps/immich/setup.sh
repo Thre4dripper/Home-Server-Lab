@@ -36,8 +36,8 @@ main "$@"
 
 # ─── First-time setup notes ──────────────────────────────────────────────────
 # 0. Host prep (on the Pi):
-#      findmnt /home/pi/pendrive          # pendrive MUST be mounted
-#      mkdir -p /home/pi/pendrive/immich  # media PV is type Directory (fail-closed)
+#      findmnt /home/homelab/pendrive          # pendrive MUST be mounted
+#      mkdir -p /home/homelab/pendrive/immich  # media PV is type Directory (fail-closed)
 #    The SD-side dirs (thumbs, ml-cache) are DirectoryOrCreate — kubelet
 #    creates them automatically.
 #

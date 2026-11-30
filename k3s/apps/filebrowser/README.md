@@ -28,7 +28,7 @@ resource_usage: "~100MB RAM"
 > `explorer.home.ijlalahmad.dev`. The ApplicationSet entry in
 > `k3s/infra/argocd/applicationset.yaml` is commented out and this Deployment is
 > pinned to `replicas: 0`; the manifests stay here for reference. Its PVs are
-> `Retain`, so `/home/pi/k3s-volumes/apps/filebrowser/` still holds the v1 bolt
+> `Retain`, so `/home/homelab/k3s-volumes/apps/filebrowser/` still holds the v1 bolt
 > database with the old users and share links.
 >
 > Port `8300` and `files.home.ijlalahmad.dev` were handed to the successor, so
