@@ -41,33 +41,71 @@ main "$@"
 #
 # 1. Settings → Authentication → enable auth, create a user.
 #
-# 2. Add repo: Local Pendrive
-#    URI:       /pendrive-backups/restic-repo
-#    Password:  <strong password — store it safely, required for CLI restore>
-#    Retention: keep-daily=7, keep-weekly=4, keep-monthly=2
+# 2. Add repos. Every repo has a password — store each one safely, it is
+#    required for a CLI restore. Retention lives in two places: each repo's
+#    forget policy (below) and each plan's retention (step 3). Both prune
+#    snapshots, so a snapshot survives only if BOTH policies keep it.
 #
-# 3. (Optional) Add repo: Backblaze B2 / AWS S3
-#    URI:  s3:s3.amazonaws.com/<bucket>  OR  b2:<bucket>:/pi-backup
-#    Env:  AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY  (or B2_ACCOUNT_ID/KEY)
+#    pendrive-repo   (local, on the pendrive)
+#      URI:    /pendrive-backups         (host: /home/pi/pendrive/backups)
+#      Forget: at most every 5 days — keep daily=14, weekly=6, monthly=4
+#      Prune:  0 0 */3 * *  (every 3 days), max unused 10%
+#      Check:  0 0 1 * *    (1st of the month)
 #
-# 4. Add backup plan: k3s-volumes
-#    Paths:
-#      /k3s-volumes          (all app configs and state)
-#      /data/db-dumps        (DB dumps written by the pre-backup hook below)
-#    Excludes:
-#      /k3s-volumes/databases/mongodb   (raw WiredTiger — dump used instead)
-#      /k3s-volumes/databases/postgres  (raw WAL — dump used instead)
-#      /k3s-volumes/apps/filebrowser-quantum/data/cache
-#                                       (search index + thumbnails, ~140MB and
-#                                        rewritten constantly; regenerated on
-#                                        first scan, so backing it up would add
-#                                        a new pack of churn to every snapshot
-#                                        for nothing. The 190KB database beside
-#                                        it is what matters — see hook below.)
-#    Schedule:  0 21 * * *  (21:00 UTC = 02:30 IST)
-#    Repos: local-pendrive (+ S3/B2 if configured)
+#    s3-repo         (off-site copy of the same data)
+#      URI:    s3:s3.ap-south-1.amazonaws.com/<bucket>/homelab-backrest-backup
+#      Env:    AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+#      Forget: 0 0/4 * * *  (every 4h) — keep daily=14, weekly=6, monthly=4
+#      Prune:  0 0 1 * *, max unused 10%      Check: 0 0 1 * *
 #
-# 5. Add pre-backup hook (type: command, on-before-backup):
+#    immich-repo     (off-site copy of the Immich library)
+#      URI:    s3:s3.ap-south-1.amazonaws.com/<bucket>/immich-backrest-backup
+#      Env:    AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+#      Forget: 0 0/4 * * *  (every 4h) — keep daily=14, weekly=4, monthly=3
+#      Prune:  0 0 1 * *, max unused 10%      Check: 0 0 1 * *
+#
+#    All three: Auto-unlock on.
+#
+# 3. Add backup plans. A Backrest plan writes to exactly one repo, so the
+#    pendrive and S3 copies of the volumes are two plans with identical paths,
+#    excludes and hook. All run daily at 03:00 Asia/Kolkata (cron 0 3 * * *,
+#    local clock) with retention: hourly=24, daily=30, monthly=12.
+#
+#    homelab-plan  → pendrive-repo
+#    s3-plan       → s3-repo
+#      Paths:
+#        /k3s-volumes    (all app configs and state; this also picks up the
+#                         DB dumps, because the hook writes them to Backrest's
+#                         /data, which is /k3s-volumes/apps/backrest)
+#      Excludes:
+#        /k3s-volumes/databases                (raw WiredTiger / Postgres files —
+#                                               not safe to hot-copy; the
+#                                               logical dumps are used instead)
+#        /k3s-volumes/apps/forgejo-runner      (CI build cache, regenerable)
+#        /k3s-volumes/apps/n8n/data/automationScripts
+#        /k3s-volumes/apps/immich              (ML model cache + thumbnails;
+#                                               regenerable, and the library
+#                                               has its own plan below)
+#        /k3s-volumes/apps/filebrowser-quantum/data/cache
+#                                              (search index + thumbnails, ~140MB
+#                                               and rewritten constantly;
+#                                               regenerated on first scan, so
+#                                               backing it up adds a pack of churn
+#                                               to every snapshot for nothing.
+#                                               The small database beside it is
+#                                               what matters — see hook below.)
+#      Hooks: the pre-backup command in step 4, plus a Discord notification
+#             (on snapshot success, snapshot end and any error).
+#
+#    immich-plan   → immich-repo
+#      Paths:     /immich-data            (host: /home/pi/pendrive/immich)
+#      Excludes:  /immich-data/backups, /immich-data/encoded-video,
+#                 /immich-data/thumbs     (all regenerable by Immich)
+#      Hooks:     Discord notification only — no DB dump; Immich's metadata
+#                 lives in Postgres, which the other plans dump.
+#
+# 4. Add the pre-backup hook to homelab-plan AND s3-plan
+#    (type: command, condition: snapshot start, on error: fatal):
 # --------------------------------------------------------------------------
 # #!/bin/sh
 # set -e

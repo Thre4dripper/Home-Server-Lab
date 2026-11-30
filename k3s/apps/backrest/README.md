@@ -2,7 +2,7 @@
 name: "Backrest"
 category: "📊 Monitoring & Stats"
 purpose: "Backup Manager UI (Restic)"
-description: "Web UI for managing Restic backups of all k3s volumes, databases, and app state. Backs up to the local pendrive and optionally to S3/B2."
+description: "Web UI for managing Restic backups of all k3s volumes, databases, and app state. Backs up to the local pendrive and to S3, plus the Immich library to S3."
 icon: "🗄️"
 namespace: "monitoring"
 external_port: "9898"
@@ -14,11 +14,11 @@ components:
   - rbac
   - pvc
 features:
-  - "Restic v0.18.1 bundled — no separate install"
+  - "Restic bundled with the image — no separate install"
   - "Snapshot browser and point-in-time restore"
   - "Pre-backup hooks for MongoDB, PostgreSQL, and n8n SQLite logical dumps"
-  - "Multi-repo: local pendrive + optional S3 / Backblaze B2"
-  - "Retention policy enforcement (daily / weekly / monthly)"
+  - "Multi-repo: local pendrive + S3, and a separate S3 repo for the Immich library"
+  - "Retention policy enforcement (hourly / daily / weekly / monthly)"
   - "kubectl exec RBAC for in-cluster DB dumps"
 resource_usage: "~128MB RAM"
 ---
@@ -44,10 +44,21 @@ Web UI for [Restic](https://restic.net/) that manages all cluster backups. Backr
 |---|---|---|
 | `/data` | `/home/pi/k3s-volumes/apps/backrest` (PVC) | RW — config + staging |
 | `/k3s-volumes` | `/home/pi/k3s-volumes` | RO — backup source |
-| `/pendrive-backups` | `/home/pi/pendrive/backups` | RW — restic repo |
+| `/pendrive-backups` | `/home/pi/pendrive/backups` | RW — restic repo (the directory *is* the repo) |
+| `/immich-data` | `/home/pi/pendrive/immich` | RO — Immich library, backup source |
 | `/usr/local/bin/kubectl` | `/usr/local/bin/kubectl` | RO — for hook scripts |
 
 ## What Gets Backed Up
+
+Three plans, all daily at 03:00 IST:
+
+| Plan | Repo | Source |
+|---|---|---|
+| `homelab-plan` | `pendrive-repo` (`/home/pi/pendrive/backups`) | `/k3s-volumes` + DB dumps |
+| `s3-plan` | `s3-repo` (S3, off-site) | Same as `homelab-plan` |
+| `immich-plan` | `immich-repo` (S3, off-site) | Immich library (`/immich-data`), minus regenerable thumbnails and encoded video |
+
+What the two volume plans capture:
 
 | Source | Method | Notes |
 |---|---|---|
