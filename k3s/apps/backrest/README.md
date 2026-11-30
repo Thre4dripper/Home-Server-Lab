@@ -16,7 +16,7 @@ components:
 features:
   - "Restic bundled with the image — no separate install"
   - "Snapshot browser and point-in-time restore"
-  - "Pre-backup hooks for MongoDB, PostgreSQL, and n8n SQLite logical dumps"
+  - "Pre-backup hooks for MongoDB and PostgreSQL logical dumps plus Vaultwarden and FileBrowser SQLite snapshots"
   - "Multi-repo: local pendrive + S3, and a separate S3 repo for the Immich library"
   - "Retention policy enforcement (hourly / daily / weekly / monthly)"
   - "kubectl exec RBAC for in-cluster DB dumps"
@@ -62,11 +62,16 @@ What the two volume plans capture:
 
 | Source | Method | Notes |
 |---|---|---|
-| `/k3s-volumes/apps/*` | Restic filesystem snapshot | App configs, state, jellyfin, pihole, forgejo, etc. |
-| MongoDB | `mongodump --archive --gzip` via kubectl exec | Written to `/data/db-dumps/mongo.archive.gz` |
-| PostgreSQL | `pg_dumpall` via kubectl exec | Written to `/data/db-dumps/postgres.sql.gz` |
-| n8n SQLite | `sqlite3 .backup` via kubectl exec | Written to `/data/db-dumps/n8n.sqlite` |
-| Raw DB data dirs | **Excluded** | WiredTiger / WAL not safe to hot-copy |
+| `/k3s-volumes/apps/*` | Restic filesystem snapshot | App configs, state, jellyfin, pihole, forgejo, etc. Excludes `forgejo-runner`, `n8n/data/automationScripts`, `immich` and the FileBrowser `cache/` |
+| MongoDB | `mongodump --archive` via kubectl exec | Written uncompressed to `db-dumps/mongo.archive`; skipped when Mongo has no user databases |
+| PostgreSQL | `pg_dumpall` via kubectl exec | Written uncompressed to `db-dumps/postgres.sql`. Includes n8n, which moved from SQLite to Postgres |
+| Vaultwarden | `/vaultwarden backup` via kubectl exec | Consistent `db_YYYYMMDD_HHMMSS.sqlite3` inside its own data dir |
+| FileBrowser Quantum | `sqlite3 VACUUM INTO` from a copy | Written to `db-dumps/filebrowser-quantum.sqlite` |
+| Raw DB data dirs | **Excluded** (`/k3s-volumes/databases`) | WiredTiger / WAL not safe to hot-copy |
+
+The hook writes to Backrest's `/data/db-dumps`, which is `/k3s-volumes/apps/backrest/db-dumps` — that is the path to use with `restic dump`. The full hook, repo and plan settings (including the retention policies) are in the configuration guide at the bottom of `setup.sh`.
+
+The DB dumps are deliberately **not** gzipped. Restic compresses and deduplicates them itself, so a night where little changed adds little to the repo. A gzip stream changes from the first changed byte onwards, which defeats deduplication: with `--gzip`, every night stored a full fresh copy of the Mongo dump (~650 MB) in each repo.
 
 ## Quick Start
 
@@ -106,23 +111,28 @@ Then open `https://backrest.home.ijlalahmad.dev` and follow the in-script config
 # Install restic on any machine
 apt install restic
 
-# List snapshots
-restic -r /home/pi/pendrive/backups/restic-repo snapshots
+# List snapshots (the pendrive's backups/ directory is the repo itself)
+restic -r /home/pi/pendrive/backups snapshots
 
-# Restore all app volumes
-restic -r /home/pi/pendrive/backups/restic-repo \
-  restore latest --target / --path /k3s-volumes
+# Restore all app volumes into a staging dir, then copy back what you need
+# with the affected apps disabled
+restic -r /home/pi/pendrive/backups \
+  restore latest:/k3s-volumes --target /home/pi/restore/k3s-volumes
 
 # Restore MongoDB
-restic -r /home/pi/pendrive/backups/restic-repo \
-  dump latest /data/db-dumps/mongo.archive.gz \
-  | mongorestore --uri="mongodb://..." --archive --gzip
+restic -r /home/pi/pendrive/backups \
+  dump latest /k3s-volumes/apps/backrest/db-dumps/mongo.archive \
+  | mongorestore --uri="mongodb://..." --archive
 
 # Restore PostgreSQL
-restic -r /home/pi/pendrive/backups/restic-repo \
-  dump latest /data/db-dumps/postgres.sql.gz \
-  | gunzip | psql -U postgres
+restic -r /home/pi/pendrive/backups \
+  dump latest /k3s-volumes/apps/backrest/db-dumps/postgres.sql \
+  | psql -U postgres
 ```
+
+Paths inside a snapshot are Backrest's container paths, so the dumps are under `/k3s-volumes/apps/backrest/db-dumps`, not `/data/db-dumps`. For the off-site copies, use `-r s3:s3.ap-south-1.amazonaws.com/<bucket>/homelab-backrest-backup` (or `immich-backrest-backup`) with `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` exported. Vaultwarden and FileBrowser restores are in `setup.sh`.
+
+Snapshots taken before 2026-11-24 hold the old gzip dumps (`mongo.archive.gz`, `postgres.sql.gz`). To restore one of those, pick its ID from `restic snapshots`, dump that file instead, and add `--gzip` to `mongorestore` or pipe the Postgres dump through `gunzip`.
 
 ## Links
 

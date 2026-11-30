@@ -112,45 +112,100 @@ main "$@"
 # DUMP_DIR=/data/db-dumps
 # mkdir -p "$DUMP_DIR"
 #
+# Dumps are written UNCOMPRESSED on purpose. restic compresses (zstd) and
+# deduplicates them itself, but a gzip stream changes from the first changed
+# byte onwards, so a --gzip dump defeated dedup and every night added a full
+# copy (~650 MB) of the Mongo dump to each repo. Each dump goes to a .tmp file
+# first and is only renamed once it passes the size check, so a failed dump
+# never leaves a truncated file behind for restic to snapshot.
+# rm -f "$DUMP_DIR/mongo.archive.gz" "$DUMP_DIR/postgres.sql.gz"  # pre-change names
+#
 # echo "[hook] Dumping MongoDB..."
+# Skipped (not failed) when the pod is gone or holds no user databases, so an
+# empty or decommissioned Mongo doesn't abort the whole backup.
 # --numParallelCollections 1: serialize collection reads so WiredTiger's
 # small cache (0.25 GB) is never split across concurrent cursors, which
 # caused eviction pressure that dropped the connection in the past.
-# kubectl -n databases exec mongodb-0 -- \
-#   mongodump --archive --gzip --numParallelCollections 1 > "$DUMP_DIR/mongo.archive.gz"
+# MONGO_URI='mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@localhost:27017/?authSource=admin'
+# if ! kubectl -n databases get pod mongodb-0 >/dev/null 2>&1; then
+#   echo "[hook] MongoDB pod not found; skipping."
+#   rm -f "$DUMP_DIR/mongo.archive"
+# else
+#   MONGO_USER_DBS=$(kubectl -n databases exec mongodb-0 -c mongodb -- sh -c \
+#     "mongosh --quiet \"$MONGO_URI\" --eval 'db.adminCommand({listDatabases: 1, nameOnly: true}).databases.filter(d => ![\"admin\", \"config\", \"local\"].includes(d.name)).length'")
+#   if [ "$MONGO_USER_DBS" = "0" ]; then
+#     echo "[hook] MongoDB has no user databases; skipping."
+#     rm -f "$DUMP_DIR/mongo.archive"
+#   else
+#     kubectl -n databases exec mongodb-0 -c mongodb -- sh -c \
+#       "mongodump --uri=\"$MONGO_URI\" --archive --numParallelCollections 1" \
+#       > "$DUMP_DIR/mongo.archive.tmp"
+#     [ "$(stat -c%s "$DUMP_DIR/mongo.archive.tmp")" -gt 102400 ] \
+#       || { echo "[hook] ERROR: MongoDB dump too small"; exit 1; }
+#     mv "$DUMP_DIR/mongo.archive.tmp" "$DUMP_DIR/mongo.archive"
+#   fi
+# fi
 #
 # echo "[hook] Dumping PostgreSQL..."
 # PG_POD=$(kubectl -n databases get pod -l app=postgres \
 #   -o jsonpath='{.items[0].metadata.name}')
 # kubectl -n databases exec "$PG_POD" -- \
-#   pg_dumpall -U postgres | gzip > "$DUMP_DIR/postgres.sql.gz"
+#   pg_dumpall -U postgres > "$DUMP_DIR/postgres.sql.tmp"
+# [ "$(stat -c%s "$DUMP_DIR/postgres.sql.tmp")" -gt 10240 ] \
+#   || { echo "[hook] ERROR: PostgreSQL dump too small"; exit 1; }
+# mv "$DUMP_DIR/postgres.sql.tmp" "$DUMP_DIR/postgres.sql"
 #
 # echo "[hook] Snapshotting Vaultwarden SQLite..."
 # Vaultwarden's own `backup` subcommand runs VACUUM INTO, which folds in any
 # pending WAL — so restic never copies a torn database. No sqlite3 binary
 # needed, and the output lands inside the PVC, which /k3s-volumes already
-# covers; nothing extra to add to the plan paths.
+# covers; nothing extra to add to the plan paths. Without this step restic
+# only gets the live db.sqlite3 + -wal + -shm, copied while in use.
+# Skipped (not failed) when the pod isn't running, e.g. while disabled.
 # VW_POD=$(kubectl -n security get pod -l app=vaultwarden \
-#   -o jsonpath='{.items[0].metadata.name}')
-# kubectl -n security exec "$VW_POD" -- /vaultwarden backup
-# Each run writes a new db_YYYYMMDD_HHMMSS.sqlite3 — prune so they don't pile up.
-# kubectl -n security exec "$VW_POD" -- \
-#   sh -c 'find /data -name "db_*.sqlite3" -mtime +7 -delete'
+#   -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
+# if [ -z "$VW_POD" ]; then
+#   echo "[hook] Vaultwarden pod not found; skipping."
+# else
+#   kubectl -n security exec "$VW_POD" -- /vaultwarden backup
+#   # Each run writes a new db_YYYYMMDD_HHMMSS.sqlite3 — keep a week of them.
+#   kubectl -n security exec "$VW_POD" -- \
+#     sh -c 'find /data -maxdepth 1 -name "db_*.sqlite3" -mtime +7 -delete'
+# fi
 #
 # echo "[hook] Snapshotting FileBrowser Quantum SQLite..."
 # Unlike Vaultwarden this app has no `backup` subcommand, and neither image
 # ships sqlite3 — but Backrest's is Alpine, so the hook can pull it in (~1MB,
-# needs the same egress the S3 repo already uses). VACUUM INTO takes a read
-# snapshot of a live WAL database, so the copy is never torn; a plain cp of
-# filebrowser.sqlite would miss whatever is still sitting in the -wal file.
-# The db is reachable read-write at the /k3s-volumes mount.
-# command -v sqlite3 >/dev/null || apk add --no-cache sqlite
-# rm -f "$DUMP_DIR/filebrowser-quantum.sqlite"
-# sqlite3 /k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite \
-#   "VACUUM INTO '$DUMP_DIR/filebrowser-quantum.sqlite'"
+# needs the same egress the S3 repo already uses).
+# /k3s-volumes is mounted READ-ONLY in this pod, and sqlite3 cannot open a
+# database there at all (it needs to write lock/journal files beside it), so
+# VACUUM INTO against the live file fails with "unable to open database file".
+# Instead, copy the database plus any journal/WAL sidecar into a scratch dir
+# and VACUUM INTO from the copy: sqlite replays or rolls back the sidecar, so
+# the result is a clean single-file database. (FileBrowser currently runs in
+# rollback-journal mode, not WAL.) A copy taken mid-write could still be
+# torn, so the result must pass integrity_check or the hook fails.
+# FB_DB=/k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite
+# if [ ! -f "$FB_DB" ]; then
+#   echo "[hook] FileBrowser database not found; skipping."
+#   rm -f "$DUMP_DIR/filebrowser-quantum.sqlite"
+# else
+#   command -v sqlite3 >/dev/null || apk add --no-cache sqlite >/dev/null
+#   FB_TMP=$(mktemp -d)
+#   cp "$FB_DB" "$FB_TMP/db"
+#   for s in -journal -wal; do
+#     if [ -f "$FB_DB$s" ]; then cp "$FB_DB$s" "$FB_TMP/db$s"; fi
+#   done
+#   rm -f "$DUMP_DIR/filebrowser-quantum.sqlite"
+#   sqlite3 "$FB_TMP/db" "VACUUM INTO '$DUMP_DIR/filebrowser-quantum.sqlite'"
+#   rm -rf "$FB_TMP"
+#   [ "$(sqlite3 "$DUMP_DIR/filebrowser-quantum.sqlite" 'PRAGMA integrity_check')" = "ok" ] \
+#     || { echo "[hook] ERROR: FileBrowser snapshot failed integrity_check"; exit 1; }
+# fi
 #
-# NOTE: n8n no longer needs a SQLite stanza here — it moved to Postgres and is
-# covered by the pg_dumpall above.
+# NOTE: n8n no longer needs a SQLite stanza here — it moved to Postgres
+# (DB_TYPE=postgresdb in k3s/apps/n8n/deployment.yaml) and is covered by the
+# pg_dumpall above.
 #
 # echo "[hook] DB dumps complete."
 # --------------------------------------------------------------------------
@@ -161,38 +216,69 @@ main "$@"
 #
 # apt install restic
 #
-# List snapshots:
-#   restic -r /home/pi/pendrive/backups/restic-repo snapshots
+# The pendrive repo is the pendrive's backups/ directory itself (it holds
+# config, data/, index/, keys/, snapshots/ directly — there is no
+# restic-repo/ subfolder). For the off-site copies use
+#   -r s3:s3.ap-south-1.amazonaws.com/<bucket>/homelab-backrest-backup
+# (or .../immich-backrest-backup) with AWS_ACCESS_KEY_ID and
+# AWS_SECRET_ACCESS_KEY exported. restic prompts for the repo password,
+# or reads RESTIC_PASSWORD.
 #
-# Restore all app volumes:
-#   restic -r /home/pi/pendrive/backups/restic-repo \
-#     restore latest --target / --path /k3s-volumes
+# Paths inside a snapshot are the Backrest *container* paths. The DB dumps
+# live under /k3s-volumes/apps/backrest/db-dumps (Backrest's /data is that
+# PVC), not under /data/db-dumps.
+#
+# List snapshots:
+#   restic -r /home/pi/pendrive/backups snapshots
+#
+# Restore all app volumes (into a staging dir — copy back what you need with
+# the affected apps disabled, rather than restoring over live data):
+#   restic -r /home/pi/pendrive/backups \
+#     restore latest:/k3s-volumes --target /home/pi/restore/k3s-volumes
 #
 # Restore MongoDB:
-#   restic -r /home/pi/pendrive/backups/restic-repo \
-#     dump latest /data/db-dumps/mongo.archive.gz \
-#     | mongorestore --uri="mongodb://..." --archive --gzip
+#   restic -r /home/pi/pendrive/backups \
+#     dump latest /k3s-volumes/apps/backrest/db-dumps/mongo.archive \
+#     | mongorestore --uri="mongodb://..." --archive
 #
 # Restore PostgreSQL:
-#   restic -r /home/pi/pendrive/backups/restic-repo \
-#     dump latest /data/db-dumps/postgres.sql.gz \
+#   restic -r /home/pi/pendrive/backups \
+#     dump latest /k3s-volumes/apps/backrest/db-dumps/postgres.sql \
+#     | psql -U postgres
+#
+# Snapshots taken before 2026-11-24 hold the old gzip dumps instead
+# (mongo.archive.gz / postgres.sql.gz). Pick one with `restic snapshots`
+# and restore it the old way:
+#   restic ... dump <snapshot-id> /k3s-volumes/apps/backrest/db-dumps/mongo.archive.gz \
+#     | mongorestore --uri="mongodb://..." --archive --gzip
+#   restic ... dump <snapshot-id> /k3s-volumes/apps/backrest/db-dumps/postgres.sql.gz \
 #     | gunzip | psql -U postgres
 #
 # Restore FileBrowser Quantum (users, shares, settings, activity log):
-#   restic -r /home/pi/pendrive/backups/restic-repo \
-#     dump latest /data/db-dumps/filebrowser-quantum.sqlite \
+#   restic -r /home/pi/pendrive/backups \
+#     dump latest /k3s-volumes/apps/backrest/db-dumps/filebrowser-quantum.sqlite \
 #     > /home/pi/k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite
 #   # ./setup.sh disable first (ArgoCD-safe), restore, then enable.
-#   # rm -f filebrowser.sqlite-wal filebrowser.sqlite-shm in that directory —
-#   # a leftover WAL from the old database would be replayed over the restored
-#   # one. The cache/ directory is deliberately NOT in the backup; the app
-#   # rebuilds the search index and thumbnails on first start.
-#   # config.yaml is not in here either — it is a ConfigMap built from git.
+#   # rm -f filebrowser.sqlite-journal filebrowser.sqlite-wal
+#   # filebrowser.sqlite-shm in that directory — a leftover sidecar from the
+#   # old database would be replayed over the restored one. The cache/
+#   # directory is not needed; the app rebuilds the search index and
+#   # thumbnails on first start. config.yaml is not in here either — it is a
+#   # ConfigMap built from git.
+#   # Snapshots without the hook's dump (taken before the FileBrowser step
+#   # was added) only hold the raw file:
+#   #   dump latest /k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite
 #
 # Restore Vaultwarden (the vault is the whole data dir, not just the db):
-#   restic -r /home/pi/pendrive/backups/restic-repo \
-#     restore latest --target / --path /k3s-volumes/apps/vaultwarden
-#   # scale vaultwarden to 0 first, then inside that data dir:
-#   #   mv db_YYYYMMDD_HHMMSS.sqlite3 db.sqlite3
-#   #   rm -f db.sqlite3-wal      # MUST be removed or the db tears
+#   restic -r /home/pi/pendrive/backups \
+#     restore latest:/k3s-volumes/apps/vaultwarden \
+#     --target /home/pi/restore/vaultwarden
+#   # ./setup.sh disable vaultwarden first, then in the restored data/ dir:
+#   #   if it has db_YYYYMMDD_HHMMSS.sqlite3 files (written by the hook),
+#   #   use the newest one:
+#   #     mv db_YYYYMMDD_HHMMSS.sqlite3 db.sqlite3
+#   #     rm -f db.sqlite3-wal db.sqlite3-shm   # MUST go or the db tears
+#   #   if it has none (snapshot predates the hook step), keep db.sqlite3
+#   #   AND db.sqlite3-wal together — the WAL holds the most recent writes.
+#   # Copy data/ back to /home/pi/k3s-volumes/apps/vaultwarden/ and enable.
 #   # attachments/, sends/ and rsa_key.pem come back with the directory.
