@@ -1,7 +1,3 @@
-## Immich ML — smart search (CLIP) + face recognition.
-## Separate Deployment so it's pausable in git (replicas: 0) without touching
-## the server; immich queues ML jobs until it returns.
-
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,13 +18,14 @@ spec:
       labels:
         app: immich-machine-learning
     spec:
+      runtimeClassName: nvidia
       # k8s injects IMMICH_PORT=tcp://... style service-link envs, which
       # immich parses as its own config — disable them
       enableServiceLinks: false
       containers:
         - name: immich-machine-learning
           # Keep on the SAME version as deployment.yaml
-          image: ghcr.io/immich-app/immich-machine-learning:v3.4.2
+          image: ghcr.io/immich-app/immich-machine-learning:v3.4.2-cuda
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3003
@@ -37,7 +34,11 @@ spec:
               value: Asia/Kolkata
             - name: MACHINE_LEARNING_CACHE_FOLDER
               value: /cache
-            # Pi guardrails: unload models after 5 min idle, single worker
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "all"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: "compute,utility"
+            # unload models after 5 min idle to free the shared GPU memory
             - name: MACHINE_LEARNING_MODEL_TTL
               value: "300"
             - name: MACHINE_LEARNING_WORKERS
@@ -50,8 +51,8 @@ spec:
               memory: 256Mi
               cpu: 100m
             limits:
-              memory: 2Gi
-              cpu: "2"
+              memory: 4Gi
+              cpu: "4"
           livenessProbe:
             httpGet:
               path: /ping

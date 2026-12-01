@@ -18,7 +18,7 @@ spec:
       labels:
         app: immich
     spec:
-      # Runs as image default (root) — exFAT mount forces file ownership anyway
+      runtimeClassName: nvidia
       # k8s injects IMMICH_PORT=tcp://... service-link envs that immich
       # misparses as its own config — disable them
       enableServiceLinks: false
@@ -36,13 +36,12 @@ spec:
             # Bind all interfaces — default ::1 is unreachable for kubelet probes
             - name: IMMICH_HOST
               value: "0.0.0.0"
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "all"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: "compute,video,utility"
 
-            # ─── Shared Postgres + VectorChord ──────────────────────────────
-            # NOTE: no config volume — app settings/state live in this DB
-            # (same as the official helm chart, which mounts only `library`).
-            # The dirs seen in a docker-compose library folder (upload/,
-            # library/, thumbs/, ...) are media + derivatives and appear
-            # identically inside /data here.
+            # All settings and state live in Postgres; /data is media only
             - name: DB_HOSTNAME
               value: postgres.databases.svc.cluster.local
             - name: DB_PORT
@@ -57,29 +56,24 @@ spec:
                   name: immich-secret
                   key: DB_PASSWORD
 
-            # ─── Dedicated Valkey (job queues — see valkey-deployment.yaml) ──
             - name: REDIS_HOSTNAME
               value: immich-valkey
             - name: REDIS_PORT
               value: "6379"
-
-            # Defaults kept: media at /data, ML at http://immich-machine-learning:3003
           volumeMounts:
             - name: media
-              mountPath: /data          # originals — pendrive
+              mountPath: /data
+            # previews on local disk, over the NFS media
             - name: thumbs
-              mountPath: /data/thumbs   # previews — SD card (hot reads)
+              mountPath: /data/thumbs
           resources:
             requests:
-              # measured: ~800Mi idle on v3.1.0 (heavier than docs suggest)
               memory: 768Mi
               cpu: 200m
             limits:
-              # 1Gi and 1536Mi both OOMKilled during bulk-import processing
-              # (thumbnails + ML + large-video frame extraction in parallel).
-              # Idles ~750Mi; 2Gi is headroom for import bursts only.
-              memory: 2Gi
-              cpu: 1500m
+              # bulk imports run thumbnails, metadata and video frames in parallel
+              memory: 4Gi
+              cpu: "4"
           livenessProbe:
             httpGet:
               path: /api/server/ping

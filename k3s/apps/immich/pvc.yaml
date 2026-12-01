@@ -1,27 +1,21 @@
-## Three volumes across the two storage tiers:
-##   immich-media    — originals on the pendrive ("HDD"). `type: Directory` on
-##                     purpose: if the pendrive isn't mounted the dir doesn't
-##                     exist and the pod fails to start instead of writing to
-##                     the SD card.
-##   immich-thumbs   — thumbnails/previews (hot reads) on the SD card ("SSD"),
-##                     mounted over /data/thumbs. Regenerable.
-##   immich-ml-cache — ML models on the SD card; avoids ~1GB re-download on
-##                     every restart. Regenerable.
-
 apiVersion: v1
 kind: PersistentVolume
 metadata:
   name: immich-media
 spec:
   capacity:
-    storage: 50Gi
+    storage: 1Ti
   accessModes:
-    - ReadWriteOnce
+    - ReadWriteMany
   persistentVolumeReclaimPolicy: Retain
   storageClassName: ""
-  hostPath:
-    path: /home/homelab/pendrive/immich
-    type: Directory
+  mountOptions:
+    - nfsvers=4.2
+    - hard
+    - noatime
+  nfs:
+    server: 10.10.20.2
+    path: /mnt/tank/photos/immich
   claimRef:
     name: immich-media
     namespace: media
@@ -33,12 +27,12 @@ metadata:
   namespace: media
 spec:
   accessModes:
-    - ReadWriteOnce
+    - ReadWriteMany
   storageClassName: ""
   volumeName: immich-media
   resources:
     requests:
-      storage: 50Gi
+      storage: 1Ti
 ---
 apiVersion: v1
 kind: PersistentVolume
