@@ -76,6 +76,7 @@ Configurable via env in `deployment.yaml`:
 | `DASHDOT_WIDGET_LIST` | Comma list of widgets to render |
 | `DASHDOT_PAGE_THEME` | `dark` / `light` |
 | `DASHDOT_ACCENT_COLOR` | Hex accent |
+| `DASHDOT_GPU_BRAND_FILTER` | Only show GPUs of these brands (hides virtual display adapters) |
 
 ## Management Commands
 

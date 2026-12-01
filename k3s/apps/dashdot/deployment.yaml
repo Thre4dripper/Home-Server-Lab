@@ -38,6 +38,8 @@ spec:
               value: "true"
             - name: DASHDOT_SPEED_TEST_INTERVAL
               value: "240"
+            - name: DASHDOT_GPU_BRAND_FILTER
+              value: "NVIDIA"
             # GPU widget reads nvidia-smi; "utility" mounts it + NVML from the host driver
             - name: NVIDIA_VISIBLE_DEVICES
               value: "all"
