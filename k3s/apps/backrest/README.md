@@ -2,7 +2,7 @@
 name: "Backrest"
 category: "📊 Monitoring & Stats"
 purpose: "Backup Manager UI (Restic)"
-description: "Web UI for managing Restic backups of all k3s volumes, databases, and app state. Backs up to the local pendrive and to S3, plus the Immich library to S3."
+description: "Web UI for managing Restic backups of all k3s volumes, databases, and app state. Backs up to a local restic repo on an NFS share and to S3, plus the Immich library to S3."
 icon: "🗄️"
 namespace: "monitoring"
 external_port: "9898"
@@ -17,7 +17,7 @@ features:
   - "Restic bundled with the image — no separate install"
   - "Snapshot browser and point-in-time restore"
   - "Pre-backup hooks for MongoDB and PostgreSQL logical dumps plus Vaultwarden and FileBrowser SQLite snapshots"
-  - "Multi-repo: local pendrive + S3, and a separate S3 repo for the Immich library"
+  - "Multi-repo: local NFS-backed repo + S3, and a separate S3 repo for the Immich library"
   - "Retention policy enforcement (hourly / daily / weekly / monthly)"
   - "kubectl exec RBAC for in-cluster DB dumps"
 resource_usage: "~128MB RAM"
@@ -25,7 +25,7 @@ resource_usage: "~128MB RAM"
 
 # Backrest — Backup Manager
 
-Web UI for [Restic](https://restic.net/) that manages all cluster backups. Backrest ships Restic internally — no separate binary needed. Even if Backrest itself is unavailable, the underlying Restic repo on the pendrive is accessible directly via the `restic` CLI.
+Web UI for [Restic](https://restic.net/) that manages all cluster backups. Backrest ships Restic internally — no separate binary needed. Even if Backrest itself is unavailable, the underlying Restic repo on the NFS share is accessible directly via the `restic` CLI.
 
 ## Architecture
 
@@ -37,6 +37,8 @@ Web UI for [Restic](https://restic.net/) that manages all cluster backups. Backr
 | `backrest` | ServiceAccount | Identity for kubectl exec hooks |
 | `backrest-db-exec` | ClusterRole | `pods/exec` on database pods |
 | `backrest-data` | PVC | Backrest config + DB dump staging at `/home/homelab/k3s-volumes/apps/backrest` |
+| `backrest-repo` | PVC (NFS) | Local restic repo |
+| `backrest-immich` | PVC (NFS, read-only) | Immich library, backup source |
 
 ### Volume mounts
 
@@ -44,8 +46,8 @@ Web UI for [Restic](https://restic.net/) that manages all cluster backups. Backr
 |---|---|---|
 | `/data` | `/home/homelab/k3s-volumes/apps/backrest` (PVC) | RW — config + staging |
 | `/k3s-volumes` | `/home/homelab/k3s-volumes` | RO — backup source |
-| `/pendrive-backups` | `/home/homelab/pendrive/backups` | RW — restic repo (the directory *is* the repo) |
-| `/immich-data` | `/home/homelab/pendrive/immich` | RO — Immich library, backup source |
+| `/restic-repo` | NFS share (`backrest-repo`) | RW — restic repo (the share *is* the repo) |
+| `/immich-data` | Immich's NFS share (`backrest-immich`) | RO — Immich library, backup source |
 | `/usr/local/bin/kubectl` | `/usr/local/bin/kubectl` | RO — for hook scripts |
 
 ## What Gets Backed Up
@@ -54,7 +56,7 @@ Three plans, all daily at 03:00 IST:
 
 | Plan | Repo | Source |
 |---|---|---|
-| `homelab-plan` | `pendrive-repo` (`/home/homelab/pendrive/backups`) | `/k3s-volumes` + DB dumps |
+| `homelab-plan` | `pendrive-repo` (NFS share at `/restic-repo`) | `/k3s-volumes` + DB dumps |
 | `s3-plan` | `s3-repo` (S3, off-site) | Same as `homelab-plan` |
 | `immich-plan` | `immich-repo` (S3, off-site) | Immich library (`/immich-data`), minus regenerable thumbnails and encoded video |
 
@@ -88,7 +90,7 @@ Then open `https://backrest.home.ijlalahmad.dev` and follow the in-script config
 | File | Contents |
 |---|---|
 | `deployment.yaml` | Backrest container with all hostPath + PVC mounts |
-| `pvc.yaml` | 1Gi PVC at `/home/homelab/k3s-volumes/apps/backrest` |
+| `pvc.yaml` | 1Gi data PVC at `/home/homelab/k3s-volumes/apps/backrest`, plus NFS PVs for the restic repo and the Immich library |
 | `service.yaml` | ClusterIP on port `9898` |
 | `ingress.yaml` | Traefik IngressRoute (HTTPS) |
 | `rbac.yaml` | ServiceAccount + ClusterRole for kubectl exec |
@@ -111,21 +113,21 @@ Then open `https://backrest.home.ijlalahmad.dev` and follow the in-script config
 # Install restic on any machine
 apt install restic
 
-# List snapshots (the pendrive's backups/ directory is the repo itself)
-restic -r /home/homelab/pendrive/backups snapshots
+# Mount the repo's NFS share anywhere (the share is the repo itself), then
+restic -r /mnt/restic snapshots
 
 # Restore all app volumes into a staging dir, then copy back what you need
 # with the affected apps disabled
-restic -r /home/homelab/pendrive/backups \
+restic -r /mnt/restic \
   restore latest:/k3s-volumes --target /home/homelab/restore/k3s-volumes
 
 # Restore MongoDB
-restic -r /home/homelab/pendrive/backups \
+restic -r /mnt/restic \
   dump latest /k3s-volumes/apps/backrest/db-dumps/mongo.archive \
   | mongorestore --uri="mongodb://..." --archive
 
 # Restore PostgreSQL
-restic -r /home/homelab/pendrive/backups \
+restic -r /mnt/restic \
   dump latest /k3s-volumes/apps/backrest/db-dumps/postgres.sql \
   | psql -U postgres
 ```

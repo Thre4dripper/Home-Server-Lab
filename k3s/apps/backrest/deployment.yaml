@@ -63,10 +63,10 @@ spec:
             - name: k3s-volumes
               mountPath: /k3s-volumes
               readOnly: true
-            # Destination: restic repo lives here on the pendrive
-            - name: pendrive-backups
-              mountPath: /pendrive-backups
-            # Immich volume on the pendrive (read-only)
+            # Destination: local restic repo on an NFS share (the directory is the repo)
+            - name: restic-repo
+              mountPath: /restic-repo
+            # Immich library (read-only)
             - name: immich-data
               mountPath: /immich-data
               readOnly: true
@@ -92,27 +92,24 @@ spec:
               memory: 128Mi
               cpu: 50m
             limits:
-              memory: 512Mi
-              cpu: 500m
+              memory: 1Gi
+              cpu: "2"
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: backrest-data
-        # All k3s app + database volumes on the SD card
+        # All k3s app + database volumes
         - name: k3s-volumes
           hostPath:
             path: /home/homelab/k3s-volumes
             type: Directory
-        # Pendrive — restic repo destination
-        - name: pendrive-backups
-          hostPath:
-            path: /home/homelab/pendrive/backups
-            type: Directory
-        # Immich volume on the pendrive (read-only)
+        - name: restic-repo
+          persistentVolumeClaim:
+            claimName: backrest-repo
         - name: immich-data
-          hostPath:
-            path: /home/homelab/pendrive/immich
-            type: Directory
+          persistentVolumeClaim:
+            claimName: backrest-immich
+            readOnly: true
         # kubectl binary from the host node (k3s installs it at this path)
         - name: kubectl-bin
           hostPath:

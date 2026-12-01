@@ -46,8 +46,8 @@ main "$@"
 #    forget policy (below) and each plan's retention (step 3). Both prune
 #    snapshots, so a snapshot survives only if BOTH policies keep it.
 #
-#    pendrive-repo   (local, on the pendrive)
-#      URI:    /pendrive-backups         (host: /home/homelab/pendrive/backups)
+#    pendrive-repo   (local, on an NFS share from the NAS)
+#      URI:    /restic-repo              (PV backrest-repo)
 #      Forget: at most every 5 days — keep daily=14, weekly=6, monthly=4
 #      Prune:  0 0 */3 * *  (every 3 days), max unused 10%
 #      Check:  0 0 1 * *    (1st of the month)
@@ -67,7 +67,7 @@ main "$@"
 #    All three: Auto-unlock on.
 #
 # 3. Add backup plans. A Backrest plan writes to exactly one repo, so the
-#    pendrive and S3 copies of the volumes are two plans with identical paths,
+#    local and S3 copies of the volumes are two plans with identical paths,
 #    excludes and hook. All run daily at 03:00 Asia/Kolkata (cron 0 3 * * *,
 #    local clock) with retention: hourly=24, daily=30, monthly=12.
 #
@@ -98,7 +98,7 @@ main "$@"
 #             (on snapshot success, snapshot end and any error).
 #
 #    immich-plan   → immich-repo
-#      Paths:     /immich-data            (host: /home/homelab/pendrive/immich)
+#      Paths:     /immich-data            (PV backrest-immich, read-only)
 #      Excludes:  /immich-data/backups, /immich-data/encoded-video,
 #                 /immich-data/thumbs     (all regenerable by Immich)
 #      Hooks:     Discord notification only — no DB dump; Immich's metadata
@@ -216,9 +216,9 @@ main "$@"
 #
 # apt install restic
 #
-# The pendrive repo is the pendrive's backups/ directory itself (it holds
-# config, data/, index/, keys/, snapshots/ directly — there is no
-# restic-repo/ subfolder). For the off-site copies use
+# The local repo is the NFS share itself (it holds config, data/, index/,
+# keys/, snapshots/ directly — there is no subfolder). Mount it anywhere,
+# e.g. /mnt/restic, read-only unless you are writing to it. For the off-site copies use
 #   -r s3:s3.ap-south-1.amazonaws.com/<bucket>/homelab-backrest-backup
 # (or .../immich-backrest-backup) with AWS_ACCESS_KEY_ID and
 # AWS_SECRET_ACCESS_KEY exported. restic prompts for the repo password,
@@ -229,20 +229,20 @@ main "$@"
 # PVC), not under /data/db-dumps.
 #
 # List snapshots:
-#   restic -r /home/homelab/pendrive/backups snapshots
+#   restic -r /mnt/restic snapshots
 #
 # Restore all app volumes (into a staging dir — copy back what you need with
 # the affected apps disabled, rather than restoring over live data):
-#   restic -r /home/homelab/pendrive/backups \
+#   restic -r /mnt/restic \
 #     restore latest:/k3s-volumes --target /home/homelab/restore/k3s-volumes
 #
 # Restore MongoDB:
-#   restic -r /home/homelab/pendrive/backups \
+#   restic -r /mnt/restic \
 #     dump latest /k3s-volumes/apps/backrest/db-dumps/mongo.archive \
 #     | mongorestore --uri="mongodb://..." --archive
 #
 # Restore PostgreSQL:
-#   restic -r /home/homelab/pendrive/backups \
+#   restic -r /mnt/restic \
 #     dump latest /k3s-volumes/apps/backrest/db-dumps/postgres.sql \
 #     | psql -U postgres
 #
@@ -255,7 +255,7 @@ main "$@"
 #     | gunzip | psql -U postgres
 #
 # Restore FileBrowser Quantum (users, shares, settings, activity log):
-#   restic -r /home/homelab/pendrive/backups \
+#   restic -r /mnt/restic \
 #     dump latest /k3s-volumes/apps/backrest/db-dumps/filebrowser-quantum.sqlite \
 #     > /home/homelab/k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite
 #   # ./setup.sh disable first (ArgoCD-safe), restore, then enable.
@@ -270,7 +270,7 @@ main "$@"
 #   #   dump latest /k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite
 #
 # Restore Vaultwarden (the vault is the whole data dir, not just the db):
-#   restic -r /home/homelab/pendrive/backups \
+#   restic -r /mnt/restic \
 #     restore latest:/k3s-volumes/apps/vaultwarden \
 #     --target /home/homelab/restore/vaultwarden
 #   # ./setup.sh disable vaultwarden first, then in the restored data/ dir:
