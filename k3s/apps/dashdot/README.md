@@ -92,7 +92,7 @@ Configurable via env in `deployment.yaml`:
 - **Storage widget shows 0** → hostPath mount of `/mnt/host` missing in `deployment.yaml`
 - **A newly attached disk is missing** → the drive list is read once at startup; `./setup.sh restart`. A drive that was unplugged and re-plugged needs no restart thanks to `mountPropagation: HostToContainer`
 - **CPU temp missing** → `/sys/class/thermal/thermal_zone0/temp` not readable; the Pod needs `securityContext.privileged: true` on some kernels
-- **GPU widget missing** → not supported on Pi; remove from `DASHDOT_WIDGET_LIST`
+- **GPU widget missing** → needs the `nvidia-*` image tag, `runtimeClassName: nvidia` and `NVIDIA_DRIVER_CAPABILITIES=utility`; check `nvidia-smi` works inside the pod
 
 ## Links
 

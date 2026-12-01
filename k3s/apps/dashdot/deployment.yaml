@@ -18,9 +18,12 @@ spec:
       labels:
         app: dashdot
     spec:
+      # NVIDIA container runtime (k3s RuntimeClass) exposes the passed-through GPU
+      # without the device plugin, so it stays shared with Jellyfin's transcoder.
+      runtimeClassName: nvidia
       containers:
         - name: dashdot
-          image: mauricenino/dashdot:6.3.4
+          image: mauricenino/dashdot:nvidia-6.3.4
           ports:
             - containerPort: 3001
               name: web
@@ -28,7 +31,7 @@ spec:
             - name: DASHDOT_PORT
               value: "3001"
             - name: DASHDOT_WIDGET_LIST
-              value: "os,cpu,storage,ram,network"
+              value: "os,cpu,storage,ram,network,gpu"
             - name: DASHDOT_ENABLE_CPU_TEMPS
               value: "true"
             - name: DASHDOT_ALWAYS_SHOW_PERCENTAGES
@@ -37,6 +40,11 @@ spec:
               value: "true"
             - name: DASHDOT_SPEED_TEST_INTERVAL
               value: "240"
+            # GPU widget reads nvidia-smi; "utility" mounts it + NVML from the host driver
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "all"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: "utility"
             - name: TZ
               value: "UTC"
           volumeMounts:
