@@ -79,6 +79,8 @@ Configurable via env in `deployment.yaml`:
 | `DASHDOT_PAGE_THEME` | `dark` / `light` |
 | `DASHDOT_ACCENT_COLOR` | Hex accent |
 | `DASHDOT_GPU_BRAND_FILTER` | Only show GPUs of these brands (hides virtual display adapters) |
+| `DASHDOT_USE_NETWORK_INTERFACE` | Host interface for the network graphs; set it, or the graphs show only the Pod's own traffic |
+| `DASHDOT_NETWORK_LABEL_LIST` | Network info rows; `interface_speed` is dropped because a VM's virtual NIC has no link speed |
 | `GLANCES_URL` | Glances API used for the CPU temperature when the host has no readable sensors (e.g. a VM) |
 
 ## Management Commands

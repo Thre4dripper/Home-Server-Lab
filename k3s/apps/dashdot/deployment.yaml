@@ -40,6 +40,12 @@ spec:
               value: "240"
             - name: DASHDOT_GPU_BRAND_FILTER
               value: "NVIDIA"
+            # auto-detection needs `route`, which this image lacks, so it falls back to the pod's own interface
+            - name: DASHDOT_USE_NETWORK_INTERFACE
+              value: "eth0"
+            # virtual NICs report no link speed
+            - name: DASHDOT_NETWORK_LABEL_LIST
+              value: "type,speed_up,speed_down"
             - name: GLANCES_URL
               value: "http://10.10.20.1:61208"
             # GPU widget reads nvidia-smi; "utility" mounts it + NVML from the host driver
