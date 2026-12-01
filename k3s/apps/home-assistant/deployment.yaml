@@ -22,7 +22,7 @@ spec:
       dnsPolicy: ClusterFirstWithHostNet
       containers:
         - name: home-assistant
-          image: ghcr.io/home-assistant/home-assistant:stable
+          image: ghcr.io/home-assistant/home-assistant:2026.11.3
           ports:
             - containerPort: 8123
               name: web
@@ -41,7 +41,7 @@ spec:
             requests:
               memory: 256Mi
             limits:
-              memory: 512Mi
+              memory: 1Gi
           securityContext:
             privileged: true
       volumes:

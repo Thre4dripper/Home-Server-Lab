@@ -79,19 +79,15 @@ Then either:
 | `deployment.yaml` | hostNetwork pod, mounts PVC at `/config` and ConfigMap fragments |
 | `service.yaml` | ClusterIP for Ingress only |
 | `ingress.yaml` | Traefik IngressRoute for `ha.home.ijlalahmad.dev` |
-| `configmap.yaml` | Base `configuration.yaml` (proxy headers, logger level, …) |
+| `configmap.yaml` | Base `configuration.yaml` (frontend, bluetooth, recorder, …) |
 | `pvc.yaml` | `ReadWriteOnce` PVC, ≥ 5Gi recommended |
 
 ## Trusted Proxies
 
-Because Traefik fronts Home Assistant, the `configuration.yaml` ConfigMap sets:
-
-```yaml
-http:
-  use_x_forwarded_for: true
-  trusted_proxies:
-    - 10.42.0.0/16   # k3s pod CIDR (Traefik runs here)
-```
+Because Traefik fronts Home Assistant, HA must trust it as a reverse proxy. Since 2026.11 this lives in the UI, not
+`configuration.yaml`: **Settings → System → Network**, enable `X-Forwarded-For` and add the k3s pod CIDR
+(`10.42.0.0/16`) as a trusted proxy. On a fresh volume, do this once via `http://<node-ip>:8123` — the ingress
+rejects requests until it is set.
 
 ## USB Device Passthrough
 
