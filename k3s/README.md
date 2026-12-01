@@ -210,7 +210,7 @@ graph LR
 | Service | Namespace | Port | Domain | Components |
 |---------|-----------|------|--------|------------|
 | [**🗄️ Backrest**](./apps/backrest/) | `monitoring` | `9898` | `backrest.home.ijlalahmad.dev` | `deployment`, `service`, `ingress`, `rbac`, `pvc` |
-| [**📊 Dashdot**](./apps/dashdot/) | `monitoring` | `8120` | `dashdot.home.ijlalahmad.dev` | `deployment`, `service`, `ingress` |
+| [**📊 Dashdot**](./apps/dashdot/) | `monitoring` | `8120` | `dashdot.home.ijlalahmad.dev` | `deployment`, `configmap`, `service`, `ingress` |
 | [**🐳 Portainer**](./apps/portainer/) | `monitoring` | `8500` | `portainer.home.ijlalahmad.dev` | `deployment`, `service`, `ingress`, `rbac`, `pvc` |
 
 ### 🏡 Dashboards
