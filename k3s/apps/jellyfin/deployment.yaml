@@ -22,6 +22,7 @@ spec:
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
+      runtimeClassName: nvidia
       containers:
         - name: jellyfin
           image: jellyfin/jellyfin:12.4
@@ -31,6 +32,10 @@ spec:
           env:
             - name: TZ
               value: "UTC"
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "all"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: "compute,video,utility"
           volumeMounts:
             - name: config
               mountPath: /config
@@ -51,6 +56,5 @@ spec:
           persistentVolumeClaim:
             claimName: jellyfin-cache
         - name: media
-          hostPath:
-            path: /home/homelab/pendrive
-            type: Directory
+          persistentVolumeClaim:
+            claimName: jellyfin-media
