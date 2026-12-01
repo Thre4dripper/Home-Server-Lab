@@ -18,8 +18,6 @@ spec:
       labels:
         app: dashdot
     spec:
-      # NVIDIA container runtime (k3s RuntimeClass) exposes the passed-through GPU
-      # without the device plugin, so it stays shared with Jellyfin's transcoder.
       runtimeClassName: nvidia
       containers:
         - name: dashdot
