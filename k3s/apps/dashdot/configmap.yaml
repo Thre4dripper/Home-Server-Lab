@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashdot-sensors
+  namespace: monitoring
+data:
+  # Stands in for lm-sensors: a VM has no CPU sensors, so read the hypervisor's from Glances
+  sensors: |
+    #!/bin/sh
+    t=$(curl -fsm 2 "$GLANCES_URL/api/4/sensors" | tr '{' '\n' | grep "\"label\":\"${GLANCES_CPU_SENSOR:-Tctl}\"" | grep -o '"value":[0-9.]*' | cut -d: -f2)
+    [ -n "$t" ] || exec /usr/bin/sensors "$@"
+    printf 'glances-virtual-0\nAdapter: Virtual device\nPackage id 0:  +%s°C\n' "$t"

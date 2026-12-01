@@ -40,6 +40,8 @@ spec:
               value: "240"
             - name: DASHDOT_GPU_BRAND_FILTER
               value: "NVIDIA"
+            - name: GLANCES_URL
+              value: "http://10.10.20.1:61208"
             # GPU widget reads nvidia-smi; "utility" mounts it + NVML from the host driver
             - name: NVIDIA_VISIBLE_DEVICES
               value: "all"
@@ -52,6 +54,9 @@ spec:
               mountPath: /mnt/host
               readOnly: true
               mountPropagation: HostToContainer
+            - name: sensors
+              mountPath: /usr/local/bin/sensors
+              subPath: sensors
           resources:
             requests:
               memory: 128Mi
@@ -64,3 +69,7 @@ spec:
           hostPath:
             path: /
             type: Directory
+        - name: sensors
+          configMap:
+            name: dashdot-sensors
+            defaultMode: 0755

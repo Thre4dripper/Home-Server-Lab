@@ -9,6 +9,7 @@ external_port: "8120"
 domain: "dashdot.home.ijlalahmad.dev"
 components:
   - deployment
+  - configmap
   - service
   - ingress
 features:
@@ -62,6 +63,7 @@ Open `http://<node-ip>:8120` or `https://dashdot.home.ijlalahmad.dev`.
 | File | What's inside |
 |------|---------------|
 | `deployment.yaml` | dashdot container with `hostPath` mounts and `DASHDOT_*` env tuning |
+| `configmap.yaml` | `sensors` stand-in that reads the CPU temperature from Glances when no local sensors exist |
 | `service.yaml` | LoadBalancer Service on TCP `8120` |
 | `ingress.yaml` | Traefik IngressRoute for `dashdot.home.ijlalahmad.dev` |
 
@@ -77,6 +79,7 @@ Configurable via env in `deployment.yaml`:
 | `DASHDOT_PAGE_THEME` | `dark` / `light` |
 | `DASHDOT_ACCENT_COLOR` | Hex accent |
 | `DASHDOT_GPU_BRAND_FILTER` | Only show GPUs of these brands (hides virtual display adapters) |
+| `GLANCES_URL` | Glances API used for the CPU temperature when the host has no readable sensors (e.g. a VM) |
 
 ## Management Commands
 
@@ -92,7 +95,7 @@ Configurable via env in `deployment.yaml`:
 
 - **Storage widget shows 0** → hostPath mount of `/mnt/host` missing in `deployment.yaml`
 - **A newly attached disk is missing** → the drive list is read once at startup; `./setup.sh restart`. A drive that was unplugged and re-plugged needs no restart thanks to `mountPropagation: HostToContainer`
-- **CPU temp missing** → `/sys/class/thermal/thermal_zone0/temp` not readable; the Pod needs `securityContext.privileged: true` on some kernels
+- **CPU temp missing** → `/sys/class/thermal/thermal_zone0/temp` not readable; the Pod needs `securityContext.privileged: true` on some kernels. Inside a VM there are no CPU sensors: point `GLANCES_URL` at a Glances API on the hypervisor
 - **GPU widget missing** → needs the `nvidia-*` image tag, `runtimeClassName: nvidia` and `NVIDIA_DRIVER_CAPABILITIES=utility`; check `nvidia-smi` works inside the pod
 
 ## Links
