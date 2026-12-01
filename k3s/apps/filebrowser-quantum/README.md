@@ -2,7 +2,7 @@
 name: "FileBrowser Quantum"
 category: "📁 Files & Storage"
 purpose: "Indexed File Manager"
-description: "Rewrite of FileBrowser with a real search index, multi-source mounts and media previews. Read-write access to the Pi home directory, the USB pendrive and the 10TB NAS disk as three independently scoped sources, each with its own permissions and disk usage readout. SQLite index, WebDAV, and optional OnlyOffice document editing."
+description: "Rewrite of FileBrowser with a real search index, multi-source mounts and media previews. The node's home directory plus NAS shares over NFS (media read-write; photos, backups and documents read-only), each an independently scoped source. SQLite index, WebDAV, and optional OnlyOffice document editing."
 icon: "🗂️"
 namespace: "file-management"
 external_port: "8300"
@@ -15,7 +15,7 @@ components:
   - configmap
   - sealedsecret
 features:
-  - "Home directory, USB pendrive and NAS disk as separate read-write sources"
+  - "Home directory plus NFS shares: media (read-write), photos, backups and documents (read-only) as separate sources"
   - "Indexed search across every mounted source"
   - "Video, image, audio and 3D model thumbnails via bundled ffmpeg"
   - "WebDAV at /dav — mountable in Finder, rclone or davfs2"
@@ -39,29 +39,31 @@ FileBrowser](#decommissioning-the-old-filebrowser).
 
 ## What is mounted
 
-| Source | Container path | Host path | Mode |
+| Source | Container path | Backing storage | Mode |
 |---|---|---|---|
-| **Home** | `/mnt/pi/home` | `/home/homelab` | read-write |
-| **Storage** | `/mnt/pi/storage` | `/home/homelab/pendrive` | read-write |
-| **NAS** | `/mnt/pi/nas` | `/home/homelab/nas` | read-write |
+| **Home** | `/mnt/pi/home` | node `/home/homelab` (hostPath) | read-write |
+| **Media** | `/mnt/nas/media` | NFS media share | read-write |
+| **Photos** | `/mnt/nas/photos` | NFS photo library (Immich) | read-only |
+| **Backups** | `/mnt/nas/backups/{restic,proxmox}` | NFS backup shares | read-only |
+| **Documents** | `/mnt/nas/documents` | NFS documents share | read-only |
 
-### Host-side mounts
+### NAS shares over NFS
 
-Both external drives are mounted by the host, not by Kubernetes. `/etc/fstab`
-on the Pi carries one line per disk, keyed by filesystem UUID so the `/dev/sdX`
-letter the kernel hands out at boot does not matter:
+Each share is an `nfs:` PersistentVolume in `pvc.yaml` (NFSv4.2, `hard,noatime`); set `server`
+and `path` to your exports. Map every client user to one account with access to the shares on
+the server (all_squash/anonuid, "mapall" on TrueNAS), so the pod running as root does not
+matter there. NFS volumes are not ownership-managed, so nothing is ever chowned.
 
-```
-UUID=FAF5-667F /home/homelab/pendrive exfat defaults,nofail,uid=1000,gid=1004,umask=000 0 0
-UUID=6AD0-717D /home/homelab/nas      exfat defaults,nofail,uid=1000,gid=1004,umask=000 0 0
-```
-
-`nofail` keeps the Pi booting when a drive is absent, and systemd mounts the
-entry on its own as soon as the device appears, so a slow spin-up or a re-plug
-needs no hand-holding. exFAT has no ownership of its own, so `uid`/`gid`/`umask`
-make every file appear as `pi:external-storage-access` and world-writable —
-that is what lets containers running as root, `1000` or anything else write to
-both drives without a `chown`. `sudo blkid` prints the UUIDs.
+- **Media** picks up exported child filesystems (e.g. ZFS child datasets for `movies/`,
+  `series/`, …) automatically: NFSv4 crosses into them.
+- **Photos, Backups, Documents** are read-only three times over: `ro` in the PV mount options,
+  `readOnly: true` on the volumeMount, and `readOnly: true` on the Quantum source, which also
+  hides edit actions in the UI. Immich tracks every file in its database and restic's blobs are
+  content-addressed, so a hand edit to either would corrupt them.
+- **Backups** mounts `restic/` and `proxmox/` as two volumes under one folder, so the parent
+  directory does not need to be exported.
+- If the NFS server is not up yet, the pod waits in ContainerCreating rather than starting with
+  empty sources.
 
 There is deliberately **no source for the host root**. An earlier revision
 mounted `/` read-only as a "System" source; it was dropped. Upstream advises
@@ -72,49 +74,23 @@ most of the config file. Reading `/etc` or `/var/log` from a browser is not
 worth an index that large or a pod that can see every secret on the box; use
 `kubectl` or ssh for that.
 
-### Why Storage and NAS are separate sources
+### Why one source per dataset
 
-Both are subtrees of Home on disk, so this looks redundant — `/mnt/pi/home`
-alone would already reach the pendrive and the NAS. They are kept separate
-because a source, not a folder, is Quantum's unit of everything that matters:
-
-- **Its own used-percentage readout.** One source spanning three disks would
-  report the SD card's free space for files that live on the drives.
-- **Its own search scope**, so "search NAS" doesn't walk `~/.cache`.
-- **Its own permission surface** (`defaultPermissions`, `readOnly`, `private`),
-  which is what makes a future family user scoped to one drive and nothing
-  else a config change rather than a redesign.
-- **Its own index**, so unplugging one drive doesn't invalidate the others.
+A source, not a folder, is Quantum's unit of everything that matters: its own search scope, its
+own `readOnly`/`private`/permission surface (what makes a future family user scoped to Media
+and nothing else a config change), and its own index. One source over all of `/mnt/nas` could
+not be partly read-only.
 
 Sources can only be declared in `config.yaml` — there is no way to add one from
 the UI. What the UI *does* offer is **pinned items**: any folder inside a source
 can be pinned to the sidebar per user (Settings → the pin action on a folder),
 which is the right tool for shortcuts to `~/k3s-volumes` or a downloads folder.
 
-### Why the pendrive looked missing from Home
-
-Because `config.yaml` excluded it. The Home source carries a
-`folderPath: "/pendrive"` rule to stop the drive being indexed twice, and an
-exclusion rule in Quantum hides the folder from listings as well as from the
-index — so `~/pendrive` was present on disk, mounted, and readable by the pod,
-yet absent from the Home view.
-
-The fix is `viewable: true` on that rule: browsable, still not indexed. `~/nas`
-carries the identical rule, and `~/k3s-volumes` gets the same treatment.
-
 ### Mount propagation
 
-All three hostPath mounts use `mountPropagation: HostToContainer`. The pendrive
-and the NAS are separate filesystems the host mounts at `/home/homelab/pendrive` and
-`/home/homelab/nas`; without propagation a pod that outlives an unplug/replug keeps
-reading the empty directory *underneath* the mountpoint rather than the drive.
-This was previously set only on the root mount, which is the mount that got
-removed.
-
-`host-storage` and `host-nas` stay `type: DirectoryOrCreate` rather than
-Immich's fail-closed `Directory`: if a drive is unplugged the file manager
-should still start so Home is reachable. The trade-off is that writes to
-Storage or NAS while that drive is absent land on the SD card.
+The Home hostPath mount uses `mountPropagation: HostToContainer`, so anything the node mounts
+under `/home/homelab` later appears in the pod without a restart. The NFS sources are mounted by
+the kubelet per pod and need no propagation.
 
 ## Kubernetes Architecture
 
@@ -182,11 +158,10 @@ you would rather manage it in the UI. Other users are unaffected.
 
 ### The first start is slow
 
-The initial index walks `/home/homelab`, the pendrive and the NAS. A few minutes is
-normal on a Pi 5 — it was ten before the root filesystem source was dropped.
+The initial index walks `/home/homelab` and every NFS source, so a few minutes is
+normal and grows with the size of the shares.
 The UI works throughout, it is just missing search results for paths not yet
-reached. Watch progress with `./setup.sh logs`. The NAS is nearly empty today
-and adds seconds; as it fills, a cold re-index of a multi-terabyte disk is
+reached. Watch progress with `./setup.sh logs`. As the NAS fills, a cold re-index of a multi-terabyte disk is
 where the 1Gi memory limit earns its keep.
 
 Restarts after that reuse the on-disk index and come up in seconds.
@@ -247,7 +222,6 @@ Exclusion rules earn their keep in two ways, and the difference matters:
 | `- folderPath: "/x"` + `viewable: true` | no | yes |
 
 Everything kept out of the index but still browsable uses the second form:
-`~/pendrive` and `~/nas` (indexed by the Storage and NAS sources instead),
 `~/k3s-volumes` (large, constantly churning, and a search hit inside another
 app's PV is never what you wanted), and `~/.ssh`, `~/.aws`, `~/.kube`,
 `~/.config/rclone` — reachable for an admin who needs them, but never surfacing
@@ -287,15 +261,9 @@ opposite of this one.
 ### Thumbnails are cached per real path, not per file
 
 The preview cache key is `md5(RealPath + size + modtime)`. `RealPath` is the
-path *inside the container*, so the same pendrive file reached through the
-Storage source (`/mnt/pi/storage/…`) and through `Home/pendrive/…`
-(`/mnt/pi/home/pendrive/…`) hashes differently and is thumbnailed twice.
-
-Nothing breaks, but browsing a drive through Home means regenerating every
-thumbnail the Storage or NAS source already has. Use those sources — or a
-pinned shortcut to them — as the entry point for the drives; `Home/pendrive`
-and `Home/nas` are there so the directories aren't invisible, not as the fast
-path.
+path *inside the container*, so the same file reached through two sources would
+be thumbnailed twice. The NAS datasets are reachable only through their own
+sources, so in practice each file has one path.
 
 ## State, backup and restore
 
@@ -351,7 +319,7 @@ already uses.
 
 ```bash
 ./setup.sh disable          # commit + push — ArgoCD-safe way to stop the writer
-restic -r /home/homelab/pendrive/backups/restic-repo \
+restic -r <restic repo> \
   dump latest /data/db-dumps/filebrowser-quantum.sqlite \
   > /home/homelab/k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite
 rm -f /home/homelab/k3s-volumes/apps/filebrowser-quantum/data/filebrowser.sqlite-wal \
@@ -483,10 +451,11 @@ layouts, so per-user scopes need revisiting by hand regardless.
 
 ## Notes
 
-- **Runs as root** (`runAsUser: 0`). `/home/homelab` and the two exFAT drives hold
-  files owned by several UIDs, and the app has to write all of them. What
-  constrains it is the mount list, not the UID — since the root mount was
-  removed there is nothing outside those three trees to reach.
+- **Runs as root** (`runAsUser: 0`). `/home/homelab` holds files owned by
+  several UIDs, and the app has to write all of them. The NFS sources ignore
+  the pod UID when the exports map every client user to one account. What constrains it
+  is the mount list, not the UID: nothing outside home and the NAS datasets is
+  mounted.
 - **`strategy: Recreate`** — the SQLite database and index sit on a
   single-writer hostPath volume, and a rolling update would briefly run two
   writers against the same WAL.
@@ -501,7 +470,6 @@ layouts, so per-user scopes need revisiting by hand regardless.
   downgrade — and it would not fix anything above: the subtitle behaviour has
   been the same since embedded extraction landed in the 0.8.x line. Stay on
   the beta. arm64 is published for this tag.
-- **`[WARN] cacheDir slow write speed detected: 11.82 MB/s`** at startup is the
-  SD card, and is expected. The thumbnail cache lives there by design; moving
-  it to the pendrive would trade latency for wear on the drive that holds the
-  media.
+- **`[WARN] cacheDir slow write speed detected: 11.82 MB/s`** at startup would
+  point at the node's disk, where the thumbnail cache deliberately lives (SSD,
+  not the NAS).

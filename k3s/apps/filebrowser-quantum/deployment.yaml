@@ -20,10 +20,7 @@ spec:
       labels:
         app: filebrowser-quantum
     spec:
-      # /home/homelab, the pendrive and the NAS disk hold files owned by several
-      # UIDs (pi, root, and the exFAT mounts' own ownership), so the pod runs as
-      # root to read and write all of them. It no longer sees anything outside
-      # those three trees — the host-root mount was removed.
+      # root: /home/homelab holds files owned by several UIDs
       securityContext:
         runAsUser: 0
         runAsGroup: 0
@@ -70,21 +67,23 @@ spec:
               readOnly: true
             - name: data
               mountPath: /home/filebrowser/data
-            # HostToContainer propagation on all three: the pendrive and the
-            # NAS disk are separate filesystems the host mounts at
-            # /home/homelab/pendrive and /home/homelab/nas (fstab, by UUID, nofail), and
-            # without propagation a pod that outlives an unplug/replug keeps
-            # looking at the empty directory underneath the mount instead of
-            # the drive.
             - name: host-home
               mountPath: /mnt/pi/home
               mountPropagation: HostToContainer
-            - name: host-storage
-              mountPath: /mnt/pi/storage
-              mountPropagation: HostToContainer
-            - name: host-nas
-              mountPath: /mnt/pi/nas
-              mountPropagation: HostToContainer
+            - name: nas-media
+              mountPath: /mnt/nas/media
+            - name: nas-photos
+              mountPath: /mnt/nas/photos
+              readOnly: true
+            - name: nas-backups-restic
+              mountPath: /mnt/nas/backups/restic
+              readOnly: true
+            - name: nas-backups-proxmox
+              mountPath: /mnt/nas/backups/proxmox
+              readOnly: true
+            - name: nas-documents
+              mountPath: /mnt/nas/documents
+              readOnly: true
           livenessProbe:
             httpGet:
               path: /health
@@ -123,11 +122,22 @@ spec:
           hostPath:
             path: /home/homelab
             type: Directory
-        - name: host-storage
-          hostPath:
-            path: /home/homelab/pendrive
-            type: DirectoryOrCreate
-        - name: host-nas
-          hostPath:
-            path: /home/homelab/nas
-            type: DirectoryOrCreate
+        - name: nas-media
+          persistentVolumeClaim:
+            claimName: filebrowser-quantum-nas-media
+        - name: nas-photos
+          persistentVolumeClaim:
+            claimName: filebrowser-quantum-nas-photos
+            readOnly: true
+        - name: nas-backups-restic
+          persistentVolumeClaim:
+            claimName: filebrowser-quantum-nas-backups-restic
+            readOnly: true
+        - name: nas-backups-proxmox
+          persistentVolumeClaim:
+            claimName: filebrowser-quantum-nas-backups-proxmox
+            readOnly: true
+        - name: nas-documents
+          persistentVolumeClaim:
+            claimName: filebrowser-quantum-nas-documents
+            readOnly: true

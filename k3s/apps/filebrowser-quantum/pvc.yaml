@@ -39,3 +39,187 @@ spec:
   resources:
     requests:
       storage: 5Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: filebrowser-quantum-nas-media
+spec:
+  capacity:
+    storage: 8Ti
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+    - nfsvers=4.2
+    - hard
+    - noatime
+  nfs:
+    server: 10.10.20.2
+    path: /mnt/tank/media
+  claimRef:
+    name: filebrowser-quantum-nas-media
+    namespace: file-management
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: filebrowser-quantum-nas-media
+  namespace: file-management
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ""
+  volumeName: filebrowser-quantum-nas-media
+  resources:
+    requests:
+      storage: 8Ti
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: filebrowser-quantum-nas-photos
+spec:
+  capacity:
+    storage: 8Ti
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+    - nfsvers=4.2
+    - hard
+    - noatime
+    - ro
+  nfs:
+    server: 10.10.20.2
+    path: /mnt/tank/photos/immich
+  claimRef:
+    name: filebrowser-quantum-nas-photos
+    namespace: file-management
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: filebrowser-quantum-nas-photos
+  namespace: file-management
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: ""
+  volumeName: filebrowser-quantum-nas-photos
+  resources:
+    requests:
+      storage: 8Ti
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: filebrowser-quantum-nas-backups-restic
+spec:
+  capacity:
+    storage: 8Ti
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+    - nfsvers=4.2
+    - hard
+    - noatime
+    - ro
+  nfs:
+    server: 10.10.20.2
+    path: /mnt/tank/backups/restic
+  claimRef:
+    name: filebrowser-quantum-nas-backups-restic
+    namespace: file-management
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: filebrowser-quantum-nas-backups-restic
+  namespace: file-management
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: ""
+  volumeName: filebrowser-quantum-nas-backups-restic
+  resources:
+    requests:
+      storage: 8Ti
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: filebrowser-quantum-nas-backups-proxmox
+spec:
+  capacity:
+    storage: 8Ti
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+    - nfsvers=4.2
+    - hard
+    - noatime
+    - ro
+  nfs:
+    server: 10.10.20.2
+    path: /mnt/tank/backups/proxmox
+  claimRef:
+    name: filebrowser-quantum-nas-backups-proxmox
+    namespace: file-management
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: filebrowser-quantum-nas-backups-proxmox
+  namespace: file-management
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: ""
+  volumeName: filebrowser-quantum-nas-backups-proxmox
+  resources:
+    requests:
+      storage: 8Ti
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: filebrowser-quantum-nas-documents
+spec:
+  capacity:
+    storage: 8Ti
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+    - nfsvers=4.2
+    - hard
+    - noatime
+    - ro
+  nfs:
+    server: 10.10.20.2
+    path: /mnt/tank/documents
+  claimRef:
+    name: filebrowser-quantum-nas-documents
+    namespace: file-management
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: filebrowser-quantum-nas-documents
+  namespace: file-management
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: ""
+  volumeName: filebrowser-quantum-nas-documents
+  resources:
+    requests:
+      storage: 8Ti
