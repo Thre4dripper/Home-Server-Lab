@@ -24,11 +24,11 @@ spec:
       securityContext:
         runAsUser: 0
         runAsGroup: 0
+      runtimeClassName: nvidia
       containers:
         - name: filebrowser-quantum
-          # Quantum v2 is beta-only for now; `stable`/`latest` still track the
-          # 1.5.x line. arm64 is published for this tag.
-          image: gtstef/filebrowser:2.2.0-beta
+          # GPU variant: ffmpeg with NVENC/CUDA for HLS transcoding (amd64 only)
+          image: gtstef/filebrowser-gpu:2.2.0-beta
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
@@ -38,6 +38,10 @@ spec:
               value: "/home/filebrowser/config.yaml"
             - name: TZ
               value: "UTC"
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "all"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: "compute,video,utility"
             # Every secret below overrides the empty placeholder in config.yaml.
             # loadEnvConfig() runs after the YAML is parsed, so env always wins.
             - name: FILEBROWSER_ADMIN_PASSWORD
@@ -103,14 +107,14 @@ spec:
           # The first full scan is the memory high-water mark. After that the
           # index is reused from disk across restarts
           # (server.indexSqlConfig.disableReuse: false) and RSS settles far
-          # lower — ~210Mi in practice. The 1Gi ceiling is headroom for a cold
-          # re-index of the external drives, not a working-set figure.
+          # lower — ~210Mi in practice. The limit also covers ffmpeg transcodes,
+          # which run inside this container.
           resources:
             requests:
               cpu: 100m
               memory: 256Mi
             limits:
-              memory: 1Gi
+              memory: 2Gi
       volumes:
         - name: config
           configMap:

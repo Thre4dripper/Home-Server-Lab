@@ -431,25 +431,29 @@ integrations:
     secret: ""                         # <- FILEBROWSER_ONLYOFFICE_SECRET (== JWT_SECRET on the OnlyOffice pod)
     viewOnly: false
 
+  # Keys set here override the admin Media settings and lock them in the UI.
+  # Embedded subtitles are always extracted; bitmap tracks (PGS, VobSub) can't
+  # become WebVTT, so those fail upstream with a 500.
   media:
-    ffmpegPath: "/usr/local/bin"       # present in the non-slim image
+    ffmpegPath: "/usr/local/bin"
     debug: false
-    # OFF because Quantum offers the player EVERY subtitle stream in a file,
-    # including bitmap formats (hdmv_pgs_subtitle on Blu-ray rips, dvd_subtitle
-    # on DVD rips). ffmpeg cannot turn a bitmap track into WebVTT — "subtitle
-    # encoding currently only possible from text to text or bitmap to bitmap" —
-    # so every such track returns a 500 and the UI raises a full-screen error
-    # toast carrying the whole ffmpeg banner. The backend records each track's
-    # codec but never filters on it, and there is no config knob for it, so the
-    # only lever here is all-or-nothing.
-    #
-    # What this costs: embedded text tracks (subrip/ASS) are no longer offered
-    # in FileBrowser's preview player. Sidecar files (movie.srt next to
-    # movie.mkv) still work, and Jellyfin — which handles PGS properly by
-    # burning it in during transcode — is the right place to actually watch a
-    # film. Flip back to true once upstream filters non-text codecs.
-    extractEmbeddedSubtitles: false
-    hardwareAcceleration: false        # no VAAPI passthrough configured on this node
+    hardwareAcceleration: true
+    accelDevice: "auto"
+    # HLS for videos the browser can't play natively (HEVC, 10-bit, MKV)
+    transcode:
+      enabled: true
+      encoderBackend: "nvenc"
+      profiles:
+        quality:
+          enabled: true
+        balanced:
+          enabled: true
+          maxResolution: 1080
+          avgBitrateKbps: 6000
+        datasaver:
+          enabled: true
+          maxResolution: 720
+          avgBitrateKbps: 2500
     convert:
       imagePreview:
         heic: true

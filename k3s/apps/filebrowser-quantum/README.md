@@ -18,6 +18,7 @@ features:
   - "Home directory plus NFS shares: media (read-write), photos, backups and documents (read-only) as separate sources"
   - "Indexed search across every mounted source"
   - "Video, image, audio and 3D model thumbnails via bundled ffmpeg"
+  - "GPU (NVENC) HLS transcoding for videos the browser can't play natively"
   - "WebDAV at /dav — mountable in Finder, rclone or davfs2"
   - "TOTP and passkey (WebAuthn) two-factor authentication"
   - "Per-source read-only, privacy and permission rules"
@@ -348,26 +349,29 @@ left for the indexer.
 Thumbnails are cached after the first generation, so the stall is a
 first-browse-of-a-new-folder effect, not a steady-state one.
 
-### Embedded subtitles are off
+### GPU transcoding
 
-`integrations.media.extractEmbeddedSubtitles: false`, and this one is an
-upstream limitation rather than a tuning choice.
+Browsers can't play HEVC, 10-bit video or MKV natively, so without help such
+files open with no player controls. The `filebrowser-gpu` image ships an
+ffmpeg with NVENC, and the pod runs under the `nvidia` runtime class.
+`integrations.media.transcode` turns on HLS transcoding with the `nvenc`
+backend and three player presets: `quality` (source resolution), `balanced`
+(1080p, 6 Mbps) and `datasaver` (720p, 2.5 Mbps).
 
-Opening a video makes the frontend request **every** subtitle stream the file
-declares, one after another. Blu-ray and DVD rips carry bitmap subtitle tracks
-(`hdmv_pgs_subtitle`, `dvd_subtitle`) alongside the text ones, and ffmpeg
-cannot convert a bitmap track to WebVTT — *"subtitle encoding currently only
-possible from text to text or bitmap to bitmap"*. Each one returns 500 and the
-UI raises a full-screen error toast containing the entire ffmpeg banner, so a
-two-PGS-track film produces two walls of red text on every open.
+Media keys set in `config.yaml` override the admin Media settings and show as
+locked there. Remove a key to manage it from the UI instead.
 
-The backend records each track's `Codec` when it enumerates them but never
-filters on it, and there is no per-codec config knob, so the only available
-lever is the global toggle. Turning it off costs embedded *text* tracks in
-FileBrowser's own player; sidecar files (`movie.srt` beside `movie.mkv`) still
-work, and Jellyfin — which handles PGS correctly by burning it in during
-transcode — is the right place to actually watch a film. Flip back to `true`
-once upstream filters non-text codecs.
+### Bitmap subtitles fail
+
+Since 2.2 embedded subtitles are always extracted; the old
+`extractEmbeddedSubtitles` key is ignored. Opening a video requests every
+subtitle stream the file declares, and ffmpeg can't convert bitmap tracks
+(`hdmv_pgs_subtitle` on Blu-ray rips, `dvd_subtitle` on DVD rips) to WebVTT:
+*"subtitle encoding currently only possible from text to text or bitmap to
+bitmap"*. Each such track returns 500 and an error toast. Text tracks and
+sidecar files (`movie.srt` beside `movie.mkv`) work. Jellyfin burns bitmap
+subtitles in during transcode, so it's the place to watch such files until
+upstream skips them.
 
 ### "Failed to connect to the server, is it still running?"
 
@@ -459,14 +463,10 @@ layouts, so per-user scopes need revisiting by hand regardless.
 - **`trustProxyHeaders: true`** because Traefik is the only path in; this is
   what makes rate limiting and the activity log record real client IPs rather
   than the ingress pod's.
-- **Image is `2.0.6-beta`, and that is the newest release.** The tags are
-  confusing: `stable` and `latest` track the **older** 1.5.x line, not a
-  hardened build of v2. Downgrading to `1.5.6-stable` would mean a config
-  rewrite (v2 moved the `http.*` keys, the rule fields, the `userDefaults`
-  shape and per-source permissions) and an undocumented SQLite→BoltDB
-  downgrade — and it would not fix anything above: the subtitle behaviour has
-  been the same since embedded extraction landed in the 0.8.x line. Stay on
-  the beta. arm64 is published for this tag.
+- **Image is `filebrowser-gpu:2.2.0-beta`**, the GPU build of the newest
+  release. It is amd64 only; the plain `filebrowser` image is multi-arch but
+  its ffmpeg has no NVENC. The tags are confusing: `stable` and `latest` track
+  the **older** 1.5.x line, not a hardened build of v2.
 - **`[WARN] cacheDir slow write speed detected: 11.82 MB/s`** at startup would
   point at the node's disk, where the thumbnail cache deliberately lives (SSD,
   not the NAS).
