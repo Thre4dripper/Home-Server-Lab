@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: tidefetch
+  namespace: downloads
+spec:
+  type: LoadBalancer
+  selector:
+    app: tidefetch
+  ports:
+    - name: http
+      port: 8210
+      targetPort: http
+      protocol: TCP
+    - name: bittorrent-tcp
+      port: 6881
+      targetPort: bittorrent-tcp
+      protocol: TCP
+    - name: bittorrent-udp
+      port: 6881
+      targetPort: bittorrent-udp
+      protocol: UDP

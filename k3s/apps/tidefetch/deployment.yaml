@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tidefetch
+  namespace: downloads
+  labels:
+    app: tidefetch
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  # Two aria2 processes must never share one session file
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: tidefetch
+  template:
+    metadata:
+      labels:
+        app: tidefetch
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # hostPath starts root-owned; the seed is copied only once, after that the web UI owns config.json
+        - name: prepare-config
+          image: busybox:1.38
+          command:
+            - sh
+            - -c
+            - |
+              mkdir -p /config/.config/tidefetch
+              [ -f /config/.config/tidefetch/config.json ] || cp /seed/config.json /config/.config/tidefetch/config.json
+              chown -R 1000:1000 /config && chmod 700 /config
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: seed
+              mountPath: /seed
+          resources:
+            requests:
+              memory: 8Mi
+      containers:
+        - name: tidefetch
+          image: ghcr.io/thre4dripper/tidefetch:0.1.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TIDEFETCH_PASSWORD_FILE
+              value: /run/tidefetch/web-password
+            - name: TZ
+              value: "UTC"
+          ports:
+            - name: http
+              containerPort: 8210
+              protocol: TCP
+            - name: bittorrent-tcp
+              containerPort: 6881
+              protocol: TCP
+            - name: bittorrent-udp
+              containerPort: 6881
+              protocol: UDP
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: downloads
+              mountPath: /downloads
+            - name: web-password
+              mountPath: /run/tidefetch
+              readOnly: true
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: tidefetch-config
+        - name: downloads
+          persistentVolumeClaim:
+            claimName: tidefetch-downloads
+        - name: seed
+          configMap:
+            name: tidefetch-seed
+        - name: web-password
+          secret:
+            secretName: tidefetch-web-password
+            defaultMode: 0440
+            items:
+              - key: password
+                path: web-password

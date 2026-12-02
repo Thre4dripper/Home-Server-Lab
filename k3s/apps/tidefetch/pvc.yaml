@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: tidefetch-config
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  hostPath:
+    path: /home/homelab/k3s-volumes/apps/tidefetch/config
+    type: DirectoryOrCreate
+  claimRef:
+    name: tidefetch-config
+    namespace: downloads
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tidefetch-config
+  namespace: downloads
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: tidefetch-config
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: tidefetch-downloads
+spec:
+  capacity:
+    storage: 1Ti
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+    - nfsvers=4.2
+    - hard
+    - noatime
+  nfs:
+    server: 10.10.20.2
+    path: /mnt/tank/media/downloads
+  claimRef:
+    name: tidefetch-downloads
+    namespace: downloads
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tidefetch-downloads
+  namespace: downloads
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ""
+  volumeName: tidefetch-downloads
+  resources:
+    requests:
+      storage: 1Ti

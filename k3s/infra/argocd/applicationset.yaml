@@ -133,6 +133,10 @@ spec:
             namespace: downloads
             category: downloads
             path: k3s/apps/bitcomet
+          - name: tidefetch
+            namespace: downloads
+            category: downloads
+            path: k3s/apps/tidefetch
 
   ignoreApplicationDifferences:
     - jsonPointers:
