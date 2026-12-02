@@ -106,7 +106,7 @@ The runner registers itself on first boot and persists `.runner` to its PVC — 
 
 ### Runner design notes
 
-- `FORGEJO_INSTANCE_URL` is the **LAN IP + LoadBalancer port** (`http://192.168.0.108:8900`), not the cluster DNS name. Job containers are spawned on host Docker and cannot resolve k3s CoreDNS, so `actions/checkout` would fail against an in-cluster name.
+- `FORGEJO_INSTANCE_URL` is the in-cluster Service URL (`http://forgejo.git.svc.cluster.local:8900`). Job containers are spawned on host Docker, outside k3s, so `runner-configmap.yaml` passes `--dns=10.43.0.10` to give them CoreDNS; without it they can't resolve the Service name.
 - `supplementalGroups: [988]` grants access to the host `docker` group for `/var/run/docker.sock`.
 - Job containers are capped at `--cpus=2 --memory=1g` (`runner-configmap.yaml`) so CI can't starve Forgejo or the rest of the cluster. Runner `capacity: 2`.
 - `FORGEJO__actions__DEFAULT_ACTIONS_URL=https://github.com` — `data.forgejo.org` only mirrors a subset of actions.
