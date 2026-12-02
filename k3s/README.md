@@ -66,7 +66,7 @@ k3s/
 | 🤖 Automation | Workflow and smart-home automation | Home Assistant, n8n |
 | 🎬 Media & Entertainment | Streaming and media servers | Immich, Jellyfin |
 | 📁 Files & Storage | Persistent file storage and sharing | FileBrowser, FileBrowser Quantum, Samba |
-| 🧲 Downloads | Torrents, downloaders and grabbers | Aria2, BitComet |
+| 🧲 Downloads | Torrents, downloaders and grabbers | Aria2, BitComet, Tidefetch |
 | 🔐 Security & Secrets | Credential and secret management | Vaultwarden |
 <!-- AUTOGEN:CATEGORIES:END -->
 
@@ -164,10 +164,12 @@ graph LR
         direction TB
         aria2[⬇️<br/>Aria2]
         bitcomet[🧲<br/>BitComet]
+        tidefetch[🌊<br/>Tidefetch]
         aria2 --- bitcomet
     end
     K3s --> aria2
     K3s --> bitcomet
+    K3s --> tidefetch
 
     subgraph SecuritySecrets["🔐 Security & Secrets"]
         direction TB
@@ -248,6 +250,7 @@ graph LR
 |---------|-----------|------|--------|------------|
 | [**⬇️ Aria2**](./apps/aria2/) | `downloads` | `8080` | `aria2.home.ijlalahmad.dev` | `deployment`, `service`, `ingress`, `pvc` |
 | [**🧲 BitComet**](./apps/bitcomet/) | `dashboard-network` | `8700` | `bitcomet.home.ijlalahmad.dev` | `deployment`, `service`, `ingress`, `sealedsecret`, `pvc` |
+| [**🌊 Tidefetch**](./apps/tidefetch/) | `downloads` | `8210` | `tidefetch.home.ijlalahmad.dev` | `deployment`, `service`, `ingress`, `pvc`, `configmap`, `sealedsecret` |
 
 ### 🔐 Security & Secrets
 
