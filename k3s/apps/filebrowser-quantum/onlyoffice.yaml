@@ -1,26 +1,7 @@
-# ===========================================================================
-# OnlyOffice Document Server — in-browser docx/xlsx/pptx editing.
-#
-# PARKED AT replicas: 0 ON PURPOSE.
-#
-# This pod wants ~2GB of RAM and takes 1-2 minutes to become healthy. On an
-# 8GB Pi that already runs immich (2Gi limit), bitcomet (1.5Gi), jellyfin and
-# n8n (1Gi each), starting it unconditionally risks OOM-killing something that
-# matters more. The manifests are kept complete and ready so enabling it is a
-# one-line change rather than an afternoon.
-#
-# To enable:
-#   1. replicas: 0 -> 1 below
-#   2. config/config.yaml: userDefaults.preview.office -> true
-#   3. commit + push (ArgoCD applies it), or ./setup.sh deploy
-#
-# Note `./setup.sh disable` / `enable` only touch deployment.yaml, so they will
-# not interfere with this file.
-#
-# Storage is emptyDir, not a PVC: everything here is a regenerable cache. The
-# authoritative documents live in the source volumes, and OnlyOffice re-fetches
-# them from FileBrowser over http.internalUrl on each open.
-# ===========================================================================
+# OnlyOffice Document Server: the editor engine behind FileBrowser's office
+# previews. It has no file manager of its own, so it ships with this app.
+# Storage is emptyDir: everything it holds is a regenerable cache, and it
+# re-fetches documents from FileBrowser over http.internalUrl on each open.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -29,7 +10,7 @@ metadata:
   labels:
     app: filebrowser-quantum-onlyoffice
 spec:
-  replicas: 0
+  replicas: 1
   revisionHistoryLimit: 2
   strategy:
     type: Recreate
@@ -90,7 +71,7 @@ spec:
               cpu: 250m
               memory: 1Gi
             limits:
-              memory: 2Gi
+              memory: 3Gi
       volumes:
         - name: oo-data
           emptyDir: {}

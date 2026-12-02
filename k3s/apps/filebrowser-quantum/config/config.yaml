@@ -386,10 +386,7 @@ userDefaults:
     image: true
     video: true
     audio: true
-    # OnlyOffice runs at replicas: 0 by default — see onlyoffice.yaml. Flip this
-    # to true at the same time you scale it up, otherwise every office file
-    # shows a broken preview pane.
-    office: false
+    office: true                       # served by onlyoffice.yaml
     models: true
     folder: true
     popup: true

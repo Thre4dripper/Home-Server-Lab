@@ -21,8 +21,8 @@ features:
   - "WebDAV at /dav — mountable in Finder, rclone or davfs2"
   - "TOTP and passkey (WebAuthn) two-factor authentication"
   - "Per-source read-only, privacy and permission rules"
-  - "Optional OnlyOffice integration for in-browser document editing"
-resource_usage: "~210MB RAM (1GB limit during initial index)"
+  - "OnlyOffice for in-browser document editing"
+resource_usage: "~210MB RAM, plus ~1GB for OnlyOffice"
 ---
 
 # FileBrowser Quantum — Indexed File Manager
@@ -97,7 +97,7 @@ the kubelet per pod and need no propagation.
 | Resource | Type | Purpose |
 |---|---|---|
 | `filebrowser-quantum` | Deployment | Single replica, runs as root to read host files |
-| `filebrowser-quantum-onlyoffice` | Deployment | Document server, **parked at `replicas: 0`** |
+| `filebrowser-quantum-onlyoffice` | Deployment | OnlyOffice Document Server, the editor behind office previews |
 | `filebrowser-quantum` | Service | LoadBalancer on `8300` → container `80` |
 | `filebrowser-quantum-onlyoffice` | Service | ClusterIP on `80` |
 | `filebrowser-quantum` | IngressRoute | `files.home.ijlalahmad.dev` |
@@ -176,8 +176,7 @@ Restarts after that reuse the on-disk index and come up in seconds.
 | `FILEBROWSER_ONLYOFFICE_SECRET` | `integrations.office.secret` | Must match `JWT_SECRET` on the OnlyOffice pod |
 
 Both pods read the OnlyOffice secret from the same SealedSecret key, so they
-cannot drift out of sync. It is required even while OnlyOffice is scaled to
-zero.
+cannot drift out of sync.
 
 Every secret is blank in `config.yaml` on purpose. The backend's
 `loadEnvConfig()` runs *after* the YAML is parsed, so the environment always
@@ -197,17 +196,15 @@ with `http.disableWebDAV: true`.
 
 ## OnlyOffice
 
-Ships complete but at `replicas: 0`. It wants ~2GB of RAM and 1–2 minutes to
-become healthy, which is a lot to spend permanently on an 8GB box already
-running immich, bitcomet, jellyfin and n8n. To enable:
-
-1. `onlyoffice.yaml`: `replicas: 0` → `1`
-2. `config/config.yaml`: `userDefaults.preview.office` → `true`
-3. Commit and push, or `./setup.sh deploy`
+OnlyOffice Document Server (`onlyoffice.yaml`) is the editor engine behind
+office previews. It has no file manager or homepage of its own, which is why
+it ships with this app rather than standalone. `integrations.office.url` is
+the hostname browsers load the editor from, `internalUrl` is its Service, and
+it fetches documents back from FileBrowser over `http.internalUrl`.
 
 Its storage is `emptyDir` rather than a PVC because everything it holds is a
-regenerable cache — the authoritative documents live in the source volumes and
-are re-fetched from FileBrowser over `http.internalUrl` on each open.
+regenerable cache. Expect 1–2 minutes before it reports healthy after a
+restart.
 
 `./setup.sh disable` and `enable` only edit `deployment.yaml`, so they control
 FileBrowser alone and leave OnlyOffice as it is.
