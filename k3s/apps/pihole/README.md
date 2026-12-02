@@ -89,9 +89,9 @@ Edit `configmap.yaml` to add a record:
 
 ```ini
 # /etc/dnsmasq.d/02-custom.conf
-address=/homepage.home.ijlalahmad.dev/192.168.0.108
-address=/jellyfin.home.ijlalahmad.dev/192.168.0.108
-address=/argocd.home.ijlalahmad.dev/192.168.0.108
+address=/homepage.<your-domain>/<node-ip>
+address=/jellyfin.<your-domain>/<node-ip>
+address=/argocd.<your-domain>/<node-ip>
 ```
 
 Apply and restart Pi-hole:

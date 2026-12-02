@@ -164,8 +164,8 @@ won't sync, and can't sign in on a new device.
 **Twingate lifts this**, and the setup here is unusually clean for it:
 
 - Define `vault.home.ijlalahmad.dev` as a Twingate Resource (or rely on an
-  existing one covering the Pi's address — public DNS already hands clients
-  `192.168.0.108`, so an address-based Resource catches it too).
+  existing one covering the node's address — public DNS already hands clients
+  the node's LAN IP, so an address-based Resource catches it too).
 - **Nothing about this app changes.** Same hostname, so `DOMAIN` stays correct,
   the wildcard certificate still validates, and no client needs reconfiguring —
   WebAuthn registrations and push tokens are bound to `DOMAIN` and survive.

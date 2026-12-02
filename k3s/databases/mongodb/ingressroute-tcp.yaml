@@ -6,7 +6,7 @@
 ##
 ## Flow per request:
 ##   1. Client opens TLS to mongo-N.home.ijlalahmad.dev:27017 — DNS resolves
-##      to 192.168.0.108 (Traefik LB).
+##      to the node's LAN IP (Traefik LB).
 ##   2. Traefik reads SNI from the TLS ClientHello, does NOT decrypt the
 ##      connection, and forwards the encrypted TCP stream to the matching
 ##      per-pod service in the `databases` namespace.

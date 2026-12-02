@@ -1,4 +1,4 @@
-## LAN-only: the public wildcard A record points this host at 192.168.0.108,
+## LAN-only: the public wildcard A record points this host at the node's LAN IP,
 ## unroutable from outside. Twingate routing that address is the only change
 ## needed for remote access — this file and DOMAIN stay as-is.
 ## No Middleware: Vaultwarden sets its own security headers and rate-limits.
