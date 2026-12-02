@@ -27,10 +27,11 @@ step()    { echo -e "\n${CYAN}${BOLD}══════════════�
             echo -e "${CYAN}${BOLD}══════════════════════════════════════════════════${NC}\n"; }
 ask_yn()  { local msg="$1" def="${2:-y}"; echo -en "${CYAN}  $msg [${def}]: ${NC}"; local v; IFS= read -r v; v="${v:-$def}"; [[ "$v" =~ ^[Yy] ]]; }
 
-SEALED_SECRETS_KEY_BACKUP="/home/homelab/sealed-secrets-backup/master-sealing-key.yaml"
+SEALED_SECRETS_KEY_BACKUP="/home/homelab/k3s-volumes/sealed-secrets-backup/master-sealing-key.yaml"
 CERT_FILE="$REPO_ROOT/infra/sealed-secrets/public-cert.pem"
 CONTROLLER_NAME="sealed-secrets-controller"
 CONTROLLER_NS="kube-system"
+SEALED_SECRETS_CHART_VERSION="2.18.5"
 NODE_IP="${K3S_NODE_IP:-192.168.0.5}"
 
 # ─── Preflight ────────────────────────────────────────────────────────────────
@@ -105,21 +106,23 @@ apply_namespaces() {
 setup_sealed_secrets() {
   step "2. Sealed Secrets Controller"
 
-  # Add helm repo
-  helm repo add sealed-secrets https://bitnami-labs.github.io/sealed-secrets 2>/dev/null || true
-  helm repo update sealed-secrets > /dev/null
+  # The project's Helm repo is gone; install from the GitHub release.
+  # Key rotation is off so the master key backup stays complete.
+  local chart="https://github.com/bitnami-labs/sealed-secrets/releases/download/helm-v${SEALED_SECRETS_CHART_VERSION}/sealed-secrets-${SEALED_SECRETS_CHART_VERSION}.tgz"
 
   if helm status "$CONTROLLER_NAME" -n "$CONTROLLER_NS" &>/dev/null; then
     info "Sealed Secrets controller already installed — upgrading..."
-    helm upgrade "$CONTROLLER_NAME" sealed-secrets/sealed-secrets \
+    helm upgrade "$CONTROLLER_NAME" "$chart" \
       -n "$CONTROLLER_NS" \
-      --set fullnameOverride="$CONTROLLER_NAME" > /dev/null
+      --set fullnameOverride="$CONTROLLER_NAME" \
+      --set-string keyrenewperiod=0 > /dev/null
     ok "Upgraded"
   else
     info "Installing Sealed Secrets controller..."
-    helm install "$CONTROLLER_NAME" sealed-secrets/sealed-secrets \
+    helm install "$CONTROLLER_NAME" "$chart" \
       -n "$CONTROLLER_NS" \
-      --set fullnameOverride="$CONTROLLER_NAME" > /dev/null
+      --set fullnameOverride="$CONTROLLER_NAME" \
+      --set-string keyrenewperiod=0 > /dev/null
     ok "Installed"
   fi
 
@@ -291,7 +294,7 @@ print_summary() {
   echo -e "  ${YELLOW}Remember:${NC}"
   echo "  • Laptop DNS should be set to $NODE_IP (Pi-hole) only"
   echo "  • If sealing key was NEW, re-seal all secrets: scripts/seal.sh --all"
-  echo "  • Backup the sealing key: /home/homelab/sealed-secrets-backup/master-sealing-key.yaml"
+  echo "  • Backup the sealing key: /home/homelab/k3s-volumes/sealed-secrets-backup/master-sealing-key.yaml"
   echo ""
 }
 
