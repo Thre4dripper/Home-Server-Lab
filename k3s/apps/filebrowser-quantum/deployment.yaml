@@ -88,6 +88,8 @@ spec:
             - name: nas-documents
               mountPath: /mnt/nas/documents
               readOnly: true
+            - name: nas-archives
+              mountPath: /mnt/nas/archives
           livenessProbe:
             httpGet:
               path: /health
@@ -145,3 +147,6 @@ spec:
           persistentVolumeClaim:
             claimName: filebrowser-quantum-nas-documents
             readOnly: true
+        - name: nas-archives
+          persistentVolumeClaim:
+            claimName: filebrowser-quantum-nas-archives

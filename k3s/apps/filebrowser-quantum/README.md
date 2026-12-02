@@ -2,7 +2,7 @@
 name: "FileBrowser Quantum"
 category: "📁 Files & Storage"
 purpose: "Indexed File Manager"
-description: "Rewrite of FileBrowser with a real search index, multi-source mounts and media previews. The node's home directory plus NAS shares over NFS (media read-write; photos, backups and documents read-only), each an independently scoped source. SQLite index, WebDAV, and optional OnlyOffice document editing."
+description: "Rewrite of FileBrowser with a real search index, multi-source mounts and media previews. The node's home directory plus NAS shares over NFS (media and archives read-write; photos, backups and documents read-only), each an independently scoped source. SQLite index, WebDAV, and optional OnlyOffice document editing."
 icon: "🗂️"
 namespace: "file-management"
 external_port: "8300"
@@ -15,7 +15,7 @@ components:
   - configmap
   - sealedsecret
 features:
-  - "Home directory plus NFS shares: media (read-write), photos, backups and documents (read-only) as separate sources"
+  - "Home directory plus NFS shares: media and archives (read-write), photos, backups and documents (read-only) as separate sources"
   - "Indexed search across every mounted source"
   - "Video, image, audio and 3D model thumbnails via bundled ffmpeg"
   - "GPU (NVENC) HLS transcoding for videos the browser can't play natively"
@@ -47,6 +47,7 @@ FileBrowser](#decommissioning-the-old-filebrowser).
 | **Photos** | `/mnt/nas/photos` | NFS photo library (Immich) | read-only |
 | **Backups** | `/mnt/nas/backups/{restic,proxmox}` | NFS backup shares | read-only |
 | **Documents** | `/mnt/nas/documents` | NFS documents share | read-only |
+| **Archives** | `/mnt/nas/archives` | NFS archives share (long-term dumps) | read-write |
 
 ### NAS shares over NFS
 
@@ -63,6 +64,9 @@ matter there. NFS volumes are not ownership-managed, so nothing is ever chowned.
   content-addressed, so a hand edit to either would corrupt them.
 - **Backups** mounts `restic/` and `proxmox/` as two volumes under one folder, so the parent
   directory does not need to be exported.
+- **Archives** is a writable dataset that sits next to `restic/` and `proxmox/` on the server,
+  but it is its own source: Backups is read-only as a whole, and a source cannot be partly
+  writable.
 - If the NFS server is not up yet, the pod waits in ContainerCreating rather than starting with
   empty sources.
 

@@ -46,6 +46,7 @@ server:
   #   /mnt/nas/photos           <- NFS photo library     (read-only)
   #   /mnt/nas/backups/{restic,proxmox} <- NFS backup shares (read-only)
   #   /mnt/nas/documents        <- NFS documents share   (read-only)
+  #   /mnt/nas/archives         <- NFS archives share    (read-write)
   #
   # There is deliberately NO source for the host root. Upstream advises against
   # rooting a source at `/` or anything containing /var, and the exclusion list
@@ -209,6 +210,35 @@ server:
           modify: false
           create: false
           delete: false
+          configured: true
+        rules:
+          - ignoreSymlinks: true
+          - ignoreZeroSizeFolders: false
+          - ignoreHidden: false
+          - folderName: ".Spotlight-V100"
+          - folderName: ".fseventsd"
+          - folderName: ".Trashes"
+          - fileName: ".DS_Store"
+
+
+    # ── 6. NAS archives, read-write ──
+    - path: "/mnt/nas/archives"
+      name: "Archives"
+      config:
+        defaultEnabled: true
+        defaultUserScope: "/"
+        createUserDir: false
+        useLogicalSize: false
+        denyByDefault: false
+        private: false
+        readOnly: false
+        disabled: false
+        defaultPermissions:
+          view: true
+          download: true
+          modify: true
+          create: true
+          delete: true
           configured: true
         rules:
           - ignoreSymlinks: true

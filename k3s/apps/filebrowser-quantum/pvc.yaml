@@ -223,3 +223,39 @@ spec:
   resources:
     requests:
       storage: 8Ti
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: filebrowser-quantum-nas-archives
+spec:
+  capacity:
+    storage: 8Ti
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+    - nfsvers=4.2
+    - hard
+    - noatime
+  nfs:
+    server: 10.10.20.2
+    path: /mnt/tank/backups/archives
+  claimRef:
+    name: filebrowser-quantum-nas-archives
+    namespace: file-management
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: filebrowser-quantum-nas-archives
+  namespace: file-management
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ""
+  volumeName: filebrowser-quantum-nas-archives
+  resources:
+    requests:
+      storage: 8Ti
