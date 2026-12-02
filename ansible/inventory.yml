@@ -10,7 +10,7 @@ all:
     homelab_servers:
       hosts:
         homelab:
-          ansible_host: 192.168.0.108
+          ansible_host: 192.168.0.5
           ansible_user: homelab
 
         # Or use localhost for the current machine:

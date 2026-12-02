@@ -321,7 +321,7 @@ HAS_RBAC=${has_rbac}
 
 # ─────────────────────────────────────────────────────────────────────────────
 DEPLOY_DIR="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
-NODE_IP="\${K3S_NODE_IP:-\$(kubectl get node -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null || echo '192.168.0.108')}"
+NODE_IP="\${K3S_NODE_IP:-\$(kubectl get node -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null || echo '192.168.0.5')}"
 
 _find_scripts() {
   local d="\$1"
@@ -471,7 +471,7 @@ fi
 if [[ -n "$DOMAIN" ]]; then
   echo ""
   echo "  + Add DNS in Pi-hole admin → Local DNS:"
-  echo "    IP: 192.168.0.108   Domain: $DOMAIN"
+  echo "    IP: 192.168.0.5   Domain: $DOMAIN"
 fi
 
 echo ""

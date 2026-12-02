@@ -31,7 +31,7 @@ SEALED_SECRETS_KEY_BACKUP="/home/homelab/sealed-secrets-backup/master-sealing-ke
 CERT_FILE="$REPO_ROOT/infra/sealed-secrets/public-cert.pem"
 CONTROLLER_NAME="sealed-secrets-controller"
 CONTROLLER_NS="kube-system"
-NODE_IP="${K3S_NODE_IP:-192.168.0.108}"
+NODE_IP="${K3S_NODE_IP:-192.168.0.5}"
 
 # ─── Preflight ────────────────────────────────────────────────────────────────
 check_preflight() {

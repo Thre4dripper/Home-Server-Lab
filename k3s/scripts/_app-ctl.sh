@@ -321,7 +321,7 @@ cmd_status() {
 
   header "Access"
   [[ -n "${DOMAIN:-}" ]] && echo -e "  Domain  : ${GREEN}http://$DOMAIN${NC}"
-  [[ -n "${EXTERNAL_PORT:-}" ]] && echo -e "  Direct  : ${GREEN}http://${NODE_IP:-192.168.0.108}:$EXTERNAL_PORT${NC}"
+  [[ -n "${EXTERNAL_PORT:-}" ]] && echo -e "  Direct  : ${GREEN}http://${NODE_IP:-192.168.0.5}:$EXTERNAL_PORT${NC}"
   [[ -z "${DOMAIN:-}" && -z "${EXTERNAL_PORT:-}" ]] && dim "  (internal-only — no LoadBalancer/Ingress)"
   echo ""
 }
@@ -701,7 +701,7 @@ _show_usage() {
 
   echo -e "${CYAN}Access:${NC}"
   [[ -n "${DOMAIN:-}" ]] && echo "  http://$DOMAIN  (via Traefik DNS)"
-  [[ -n "${EXTERNAL_PORT:-}" ]] && echo "  http://${NODE_IP:-192.168.0.108}:$EXTERNAL_PORT  (direct IP)"
+  [[ -n "${EXTERNAL_PORT:-}" ]] && echo "  http://${NODE_IP:-192.168.0.5}:$EXTERNAL_PORT  (direct IP)"
   [[ -z "${DOMAIN:-}" && -z "${EXTERNAL_PORT:-}" ]] && dim "  Internal only (ClusterIP or hostNetwork)"
   echo ""
 }
