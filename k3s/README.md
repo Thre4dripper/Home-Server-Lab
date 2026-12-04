@@ -219,7 +219,7 @@ graph LR
 
 | Service | Namespace | Port | Domain | Components |
 |---------|-----------|------|--------|------------|
-| [**🏡 Homarr**](./apps/homarr/) | `dashboard-network` | `8100` | `homarr.home.ijlalahmad.dev` | `deployment`, `service`, `ingress`, `sealedsecret`, `pvc` |
+| [**🏡 Homarr**](./apps/homarr/) | `dashboard-network` | `8100` | `homarr.home.ijlalahmad.dev` | `deployment`, `service`, `ingress`, `sealedsecret`, `pvc`, `rbac` |
 | [**🏠 Homepage**](./apps/homepage/) | `dashboard-network` | `8800` | `homepage.home.ijlalahmad.dev` | `deployment`, `service`, `ingress`, `configmap`, `sealedsecret`, `rbac` |
 
 ### 🤖 Automation
