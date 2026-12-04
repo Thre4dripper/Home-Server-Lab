@@ -14,7 +14,7 @@ HAS_PVC=true
 HAS_SECRET=true
 HAS_INGRESS=true
 HAS_CONFIGMAP=false
-HAS_RBAC=false
+HAS_RBAC=true
 
 # ─────────────────────────────────────────────────────────────────────────────
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

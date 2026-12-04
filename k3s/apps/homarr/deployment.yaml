@@ -18,6 +18,7 @@ spec:
       labels:
         app: homarr
     spec:
+      serviceAccountName: homarr
       containers:
         - name: homarr
           image: ghcr.io/homarr-labs/homarr:v2.15.0
@@ -45,6 +46,11 @@ spec:
             # Public HTTPS origin; required for secure cookies behind Traefik TLS
             - name: BASE_URL
               value: "https://homarr.home.ijlalahmad.dev"
+            # Cluster view via the in-cluster ServiceAccount token (see rbac.yaml)
+            - name: ENABLE_KUBERNETES
+              value: "true"
+            - name: KUBERNETES_SERVICE_ACCOUNT_NAME
+              value: "homarr"
             - name: LOG_LEVEL
               value: "info"
           volumeMounts:

@@ -13,12 +13,14 @@ components:
   - ingress
   - sealedsecret
   - pvc
+  - rbac
 features:
   - "Drag-and-drop tile editor"
   - "Live integrations with cluster services"
   - "Multiple dashboards & themes"
   - "Persistent state on PVC"
   - "Manages the node's Docker containers"
+  - "Read-only Kubernetes cluster view"
   - "Encrypted app credentials via SealedSecret"
 resource_usage: "~200MB RAM"
 ---
@@ -45,6 +47,7 @@ A polished, GUI-first dashboard. Where [Homepage](../homepage/) is YAML-driven a
 | `homarr-secret` | SealedSecret → Secret | `SECRET_ENCRYPTION_KEY` (encrypts integration credentials in the DB) |
 | `homarr-appdata` | PV + PVC (hostPath) | `/appdata`: SQLite DB, Redis dump, trusted certificates |
 | `docker-sock` | hostPath volume | Node's `/var/run/docker.sock`, for Homarr's Docker page |
+| `homarr` | ServiceAccount + ClusterRole | Read-only cluster view for Homarr's Kubernetes page |
 
 ## Prerequisites
 
@@ -52,6 +55,8 @@ A polished, GUI-first dashboard. Where [Homepage](../homepage/) is YAML-driven a
 - Docker installed on the node (Homarr manages containers run outside the cluster, e.g. while trying an app before promoting it to k3s)
 
 > ⚠️ **The Docker socket is root-equivalent on the node.** Anyone who can log in to Homarr as an admin can start privileged containers on the host. Keep Homarr behind the internal domain and don't enable public sign-up.
+>
+> The Kubernetes page is read-only, but its ClusterRole includes `list secrets` (the cluster overview fails without it), which exposes every Secret's contents to the pod.
 
 ## Quick Start
 
@@ -72,6 +77,7 @@ Open `https://homarr.home.ijlalahmad.dev` (or `http://<node-ip>:8100`) and compl
 | `ingress.yaml` | Traefik IngressRoute for `homarr.home.ijlalahmad.dev` |
 | `sealedsecret.yaml` | `SECRET_ENCRYPTION_KEY` |
 | `pvc.yaml` | hostPath PV + PVC for `/appdata` |
+| `rbac.yaml` | ServiceAccount, read-only `homarr-cluster-view` ClusterRole + binding |
 
 ## Configuration
 
@@ -82,6 +88,7 @@ Everything is configured from the UI. Notable env vars in `deployment.yaml`:
 | `BASE_URL` | `https://homarr.home.ijlalahmad.dev` | Public HTTPS origin; needed for secure cookies behind Traefik's TLS |
 | `DB_URL` | `/appdata/db/db.sqlite` | SQLite on the PVC |
 | `AUTH_PROVIDERS` | `credentials` | Local users; add `oidc` / `ldap` later if needed |
+| `ENABLE_KUBERNETES` | `true` | Kubernetes page, using the pod's ServiceAccount token (no kubeconfig needed) |
 
 See the [environment variable reference](https://homarr.dev/docs/advanced/environment-variables) for the rest.
 
