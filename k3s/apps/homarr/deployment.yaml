@@ -6,9 +6,8 @@ metadata:
   labels:
     app: homarr
 spec:
-  replicas: 0
+  replicas: 1
   revisionHistoryLimit: 2
-  paused: true
   strategy:
     type: Recreate
   selector:
@@ -43,11 +42,18 @@ spec:
               value: "/appdata/db/db.sqlite"
             - name: AUTH_PROVIDERS
               value: "credentials"
+            # Public HTTPS origin; required for secure cookies behind Traefik TLS
+            - name: BASE_URL
+              value: "https://homarr.home.ijlalahmad.dev"
             - name: LOG_LEVEL
               value: "info"
           volumeMounts:
             - name: appdata
               mountPath: /appdata
+            # Host Docker daemon, for managing containers tested on the node
+            # before they move into the cluster. Root-equivalent on the host.
+            - name: docker-sock
+              mountPath: /var/run/docker.sock
           resources:
             requests:
               memory: 384Mi
@@ -57,3 +63,7 @@ spec:
         - name: appdata
           persistentVolumeClaim:
             claimName: homarr-appdata
+        - name: docker-sock
+          hostPath:
+            path: /var/run/docker.sock
+            type: Socket
