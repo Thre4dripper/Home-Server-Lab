@@ -1,52 +1,9 @@
 ---
-# k3s installation role
+# k3s role — server or agent (k3s_role), config, node fixes, kubeconfig.
+# Config and containerd drop-ins are written before the install, so the first
+# start already uses them.
 
-- name: Check if k3s is already installed
-  stat:
-    path: /usr/local/bin/k3s
-  register: k3s_binary
-
-- name: Install k3s
-  block:
-    - name: Create k3s data directory (if custom path)
-      file:
-        path: "{{ k3s_data_dir }}"
-        state: directory
-        mode: '0755'
-      when: k3s_data_dir != "/var/lib/rancher/k3s"
-
-    - name: Download and install k3s
-      shell: |
-        curl -sfL {{ k3s_install_script_url }} | \
-        INSTALL_K3S_VERSION="{{ k3s_version }}" \
-        {% if k3s_data_dir != "/var/lib/rancher/k3s" %}K3S_DATA_DIR="{{ k3s_data_dir }}"{% endif %} \
-        sh -
-      args:
-        creates: /usr/local/bin/k3s
-  when: not k3s_binary.stat.exists
-
-# ─── Remove legacy networking workarounds ────────────────────────────────────
-
-- name: Remove legacy k3s gateway wait drop-in
-  file:
-    path: /etc/systemd/system/k3s.service.d/10-network-wait.conf
-    state: absent
-  notify:
-    - reload systemd
-    - restart k3s
-
-- name: Remove legacy networkd-dispatcher k3s restart hook
-  file:
-    path: /etc/networkd-dispatcher/routable.d/50-k3s-restart
-    state: absent
-
-- name: Remove legacy K3s iptables flush script
-  file:
-    path: /usr/local/bin/k3s-flush-iptables.sh
-    state: absent
-
-# ─── K3s config ──────────────────────────────────────────────────────────────
-
+# ─── Config ───────────────────────────────────────────────────────────────────
 - name: Ensure /etc/rancher/k3s directory exists
   file:
     path: /etc/rancher/k3s
@@ -64,10 +21,8 @@
     mode: '0644'
   notify: restart k3s
 
-# ─── Private registry auth (Forgejo) ─────────────────────────────────────────
-# Configures k3s to authenticate against the Forgejo container registry
-# cluster-wide — no per-namespace pull secrets needed.
-# Set 'forgejo_registry_token' in Ansible Vault (ansible-vault edit group_vars/all.yml).
+# k3s private registry auth (Forgejo), cluster-wide — no per-namespace pull secrets.
+# Only deployed when forgejo_registry_token is set (vault).
 - name: Deploy k3s private registry config
   template:
     src: registries.yaml.j2
@@ -78,12 +33,111 @@
   notify: restart k3s
   when: forgejo_registry_token is defined and forgejo_registry_token | length > 0
 
-- name: Ensure k3s service is enabled and started
-  service:
-    name: k3s
-    state: started
-    enabled: yes
+- name: Run pods without an AppArmor profile
+  when: k3s_disable_apparmor | bool
+  block:
+    - name: Create the containerd drop-in directory
+      file:
+        path: "{{ k3s_data_dir }}/agent/etc/containerd/config-v3.toml.d"
+        state: directory
+        mode: '0755'
 
+    - name: Disable AppArmor for pods in containerd
+      copy:
+        src: 10-no-apparmor.toml
+        dest: "{{ k3s_data_dir }}/agent/etc/containerd/config-v3.toml.d/10-no-apparmor.toml"
+        mode: '0644'
+      notify: restart k3s
+
+# ─── Flannel ──────────────────────────────────────────────────────────────────
+# With tx checksum offload on flannel.1, traffic that kube-proxy SNATs into the
+# tunnel (e.g. a Docker container reaching a ClusterIP on another node) arrives
+# with bad checksums. k3s recreates flannel.1, so a udev rule turns it off each time.
+- name: Install ethtool
+  package:
+    name: ethtool
+    state: present
+
+- name: Disable tx checksum offload whenever flannel.1 is created
+  copy:
+    src: 90-flannel-no-tx-csum.rules
+    dest: /etc/udev/rules.d/90-flannel-no-tx-csum.rules
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Read the current flannel.1 offload state
+  command: ethtool -k flannel.1
+  register: flannel_offload
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Disable tx checksum offload on the running flannel.1
+  command: ethtool -K flannel.1 tx-checksum-ip-generic off
+  when:
+    - flannel_offload.rc == 0
+    - "'tx-checksum-ip-generic: on' in flannel_offload.stdout"
+
+# ─── Install ──────────────────────────────────────────────────────────────────
+- name: Check if k3s is already installed
+  stat:
+    path: /usr/local/bin/k3s
+  register: k3s_binary
+
+- name: Install k3s
+  when: not k3s_binary.stat.exists
+  block:
+    - name: Require the join token for a new agent
+      assert:
+        that: k3s_token is defined
+        fail_msg: "Set k3s_token (the server's node-token) to install an agent; pass the vault with -e @group_vars/vault.yml."
+      when: k3s_role == 'agent'
+
+    - name: Download the k3s install script
+      get_url:
+        url: "{{ k3s_install_script_url }}"
+        dest: /tmp/k3s-install.sh
+        mode: '0700'
+
+    - name: Run the k3s install script
+      command: sh /tmp/k3s-install.sh
+      environment:
+        INSTALL_K3S_VERSION: "{{ k3s_version }}"
+        INSTALL_K3S_EXEC: "{{ k3s_role }}"
+        K3S_URL: "{{ k3s_server_url if k3s_role == 'agent' else omit }}"
+        K3S_TOKEN: "{{ k3s_token if k3s_role == 'agent' else omit }}"
+      args:
+        creates: /usr/local/bin/k3s
+      no_log: "{{ k3s_role == 'agent' }}"
+
+    - name: Remove the k3s install script
+      file:
+        path: /tmp/k3s-install.sh
+        state: absent
+
+# The role never upgrades a running node: skipping minor versions is unsupported.
+- name: Read the installed k3s version
+  command: k3s --version
+  register: k3s_installed_version
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Warn about k3s version drift
+  debug:
+    msg: >-
+      {{ inventory_hostname }} runs {{ (k3s_installed_version.stdout_lines | first | default('?')).split(' ')[2] | default('?') }},
+      inventory pins {{ k3s_version }}. Upgrade one minor version at a time (server first, then agents).
+  when: k3s_version not in k3s_installed_version.stdout
+
+- name: Ensure the k3s service is enabled and started
+  service:
+    name: "{{ k3s_service }}"
+    state: started
+    enabled: true
+
+# ─── Server only ──────────────────────────────────────────────────────────────
 - name: Wait for k3s to be ready
   command: k3s kubectl get nodes
   register: k3s_ready
@@ -91,34 +145,30 @@
   retries: 12
   delay: 5
   changed_when: false
+  when: k3s_role == 'server'
 
-- name: Create .kube directory for homelab user
-  file:
-    path: "/home/{{ homelab_user }}/.kube"
-    state: directory
-    owner: "{{ homelab_user }}"
-    group: "{{ homelab_user }}"
-    mode: '0755'
+- name: Set up the user kubeconfig
+  when: k3s_role == 'server'
+  block:
+    - name: Create .kube directory for homelab user
+      file:
+        path: "/home/{{ homelab_user }}/.kube"
+        state: directory
+        owner: "{{ homelab_user }}"
+        group: "{{ homelab_user }}"
+        mode: '0700'
 
-- name: Copy k3s kubeconfig to user directory
-  copy:
-    src: /etc/rancher/k3s/k3s.yaml
-    dest: "/home/{{ homelab_user }}/.kube/config"
-    remote_src: yes
-    owner: "{{ homelab_user }}"
-    group: "{{ homelab_user }}"
-    mode: '0600'
+    - name: Read the k3s kubeconfig
+      slurp:
+        src: /etc/rancher/k3s/k3s.yaml
+      register: k3s_kubeconfig
 
-- name: Update kubeconfig server address
-  replace:
-    path: "/home/{{ homelab_user }}/.kube/config"
-    regexp: 'https://127.0.0.1:6443'
-    replace: "https://{{ ansible_default_ipv4.address }}:6443"
-
-- name: Display k3s status
-  debug:
-    msg: |
-      ✅ k3s installed and running
-      Version: {{ k3s_version }}
-      Data dir: {{ k3s_data_dir }}
-      Kubeconfig: /home/{{ homelab_user }}/.kube/config
+    # Written once; an existing kubeconfig (renamed contexts, extra clusters) is kept.
+    - name: Write the user kubeconfig
+      copy:
+        dest: "/home/{{ homelab_user }}/.kube/config"
+        content: "{{ k3s_kubeconfig.content | b64decode | replace('https://127.0.0.1:6443', 'https://' ~ ansible_default_ipv4.address ~ ':6443') }}"
+        owner: "{{ homelab_user }}"
+        group: "{{ homelab_user }}"
+        mode: '0600'
+        force: false

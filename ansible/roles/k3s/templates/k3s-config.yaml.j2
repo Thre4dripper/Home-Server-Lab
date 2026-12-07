@@ -1,45 +1,40 @@
 # This file is managed by Ansible — do not edit manually.
-# k3s server configuration
+# k3s {{ k3s_role }} configuration
+{% if k3s_data_dir != "/var/lib/rancher/k3s" %}
+data-dir: "{{ k3s_data_dir }}"
+{% endif %}
+{% if k3s_role == 'server' %}
 write-kubeconfig-mode: "0644"
 disable:
   - traefik
 
-# Avoid the systemd-resolved stub resolver inside CoreDNS pods.
-resolv-conf: /run/systemd/resolve/resolv.conf
-
 tls-san:
   - "{{ ansible_default_ipv4.address }}"
   - "{{ ansible_hostname }}"
-  - "{{ ansible_hostname }}.lan"
+{% for san in k3s_tls_san_extra %}
+  - "{{ san }}"
+{% endfor %}
+{% endif %}
+
+flannel-iface: "{{ k3s_flannel_iface }}"
+
+# Avoid the systemd-resolved stub resolver inside CoreDNS pods.
+resolv-conf: /run/systemd/resolve/resolv.conf
+{% if k3s_node_labels %}
+
+node-label:
+{% for label in k3s_node_labels %}
+  - "{{ label }}"
+{% endfor %}
+{% endif %}
 
 kubelet-arg:
   - "kube-reserved=cpu=100m,memory=256Mi"
   - "system-reserved=cpu=100m,memory=256Mi"
   - "eviction-hard=memory.available<200Mi"
-  # Image GC, moved well below the defaults (high=85, low=80). Those defaults
-  # only start reclaiming at 85% of the disk, which on this node is the same
-  # neighbourhood as the 90% nodefs eviction threshold — so the first sign of
-  # a full disk would be evicted pods, not a tidied image cache.
-  #
-  # The disk here is shared with /home/homelab/k3s-volumes (Immich previews,
-  # Jellyfin, ~60GB), so image growth eats into headroom that pods need. And
-  # the images are large: every n8n rebuild leaves a ~1.4GB layer stack behind
-  # that nothing references once the deployment moves to the new digest.
-  #
-  # At 70/60 the kubelet reclaims unreferenced images while there is still
-  # 20 points of slack before eviction. Only images no running container
-  # references are eligible, so this cannot pull an image out from under a
-  # workload; the cost of over-collecting is a re-pull on next start.
+  # Image GC well below the defaults (85/80), which sit next to the 90% nodefs
+  # eviction threshold: reclaim unused images before pods get evicted. The disk
+  # also holds hostPath volumes (and CI images on workers). Only images no
+  # container references are removed; the cost is a re-pull.
   - "image-gc-high-threshold=70"
   - "image-gc-low-threshold=60"
-
-# etcd tuning for SD card — slow fsync tolerance.
-# Default heartbeat=100ms, election=1000ms are tuned for NVMe.
-# SD card fdatasync can take 200-800ms causing spurious leader elections
-# and wal sync timeouts that stall the API server briefly.
-etcd-arg:
-  - "heartbeat-interval=500"
-  - "election-timeout=5000"
-  - "snapshot-count=5000"
-  - "auto-compaction-mode=periodic"
-  - "auto-compaction-retention=1"

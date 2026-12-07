@@ -1,44 +1,19 @@
 ---
-# Base system role — packages, timezone, locale, SSH hardening, firewall, network
-
-# ─── Network: DHCP + route metrics ────────────────────────────────────────────
-# Must run before package installs so network and DNS are healthy from the start.
-
-- name: Disable cloud-init network management
-  copy:
-    src: 99-disable-network-config.cfg
-    dest: /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg
-    owner: root
-    group: root
-    mode: '0644'
-
-- name: Configure DHCP networking via netplan
-  template:
-    src: netplan-dhcp.yaml.j2
-    dest: /etc/netplan/50-cloud-init.yaml
-    owner: root
-    group: root
-    mode: '0600'
-  notify: apply netplan
-
-- name: Enable and start systemd-networkd
-  service:
-    name: systemd-networkd
-    state: started
-    enabled: yes
+# Base system role — packages, timezone, locale, DNS, SSH hardening, firewall.
+# Networking itself (interfaces, DHCP, static IPs) stays with cloud-init/netplan.
 
 - name: Enable and start systemd-resolved
   service:
     name: systemd-resolved
     state: started
-    enabled: yes
+    enabled: true
 
 - name: Point /etc/resolv.conf to systemd-resolved stub
   file:
-    src: /run/systemd/resolve/stub-resolv.conf
+    src: ../run/systemd/resolve/stub-resolv.conf
     dest: /etc/resolv.conf
     state: link
-    force: yes
+    force: true
 
 - name: Raise inotify limits for K3s and containerd
   sysctl:
@@ -46,7 +21,7 @@
     value: "{{ item.value }}"
     state: present
     sysctl_file: /etc/sysctl.d/99-k3s-inotify.conf
-    reload: yes
+    reload: true
   loop:
     - { name: fs.inotify.max_user_watches, value: "524288" }
     - { name: fs.inotify.max_user_instances, value: "1024" }
@@ -54,18 +29,24 @@
 # ─── Packages ─────────────────────────────────────────────────────────────────
 - name: Update apt cache (Debian/Ubuntu)
   apt:
-    update_cache: yes
+    update_cache: true
     cache_valid_time: 3600
   when: ansible_os_family == "Debian"
 
 - name: Update dnf cache (RHEL/Fedora)
   dnf:
-    update_cache: yes
+    update_cache: true
   when: ansible_os_family == "RedHat"
 
 - name: Install base packages
   package:
     name: "{{ extra_packages }}"
+    state: present
+
+# Distro packages: pip installs into the system Python are blocked (PEP 668).
+- name: Install Python packages
+  package:
+    name: "{{ python_packages[ansible_os_family] }}"
     state: present
 
 - name: Set timezone
@@ -78,22 +59,44 @@
     state: present
   when: ansible_os_family == "Debian"
 
+# ─── SSH ──────────────────────────────────────────────────────────────────────
+# sshd keeps the first value it reads and includes sshd_config.d/*.conf before
+# its own settings, so a low-numbered drop-in wins over cloud-image defaults.
 - name: Configure SSH hardening
-  lineinfile:
-    path: /etc/ssh/sshd_config
-    regexp: "{{ item.regexp }}"
-    line: "{{ item.line }}"
-    state: present
+  copy:
+    dest: /etc/ssh/sshd_config.d/10-homelab.conf
+    owner: root
+    group: root
+    mode: '0644'
     validate: 'sshd -t -f %s'
-  loop:
-    - { regexp: '^#?Port', line: "Port {{ ssh_port }}" }
-    - { regexp: '^#?PermitRootLogin', line: "PermitRootLogin {{ ssh_permit_root_login }}" }
-    - { regexp: '^#?PasswordAuthentication', line: "PasswordAuthentication {{ ssh_password_authentication }}" }
-    - { regexp: '^#?PubkeyAuthentication', line: "PubkeyAuthentication {{ ssh_pubkey_authentication }}" }
-    - { regexp: '^#?TCPKeepAlive', line: "TCPKeepAlive yes" }
-    - { regexp: '^#?ClientAliveInterval', line: "ClientAliveInterval 30" }
-    - { regexp: '^#?ClientAliveCountMax', line: "ClientAliveCountMax 6" }
+    content: |
+      # Managed by Ansible
+      Port {{ ssh_port }}
+      PermitRootLogin {{ ssh_permit_root_login }}
+      PasswordAuthentication {{ ssh_password_authentication }}
+      PubkeyAuthentication {{ ssh_pubkey_authentication }}
+      TCPKeepAlive yes
+      ClientAliveInterval 30
+      ClientAliveCountMax 6
   notify: restart ssh
+
+# ─── Firewall ─────────────────────────────────────────────────────────────────
+# k3s nodes in the inventory need flannel VXLAN (8472/udp) to this host.
+- name: Build the firewall rule list
+  set_fact:
+    firewall_rules_all: "{{ firewall_rules_all | default(firewall_rules) + [rule] }}"
+  vars:
+    rule:
+      port: "8472"
+      proto: udp
+      from: "{{ hostvars[item]['ansible_host'] }}"
+      comment: "k3s flannel VXLAN from {{ item }}"
+  loop: "{{ groups['k3s_workers'] | default([]) }}"
+
+- name: Use the static rules when there are no workers
+  set_fact:
+    firewall_rules_all: "{{ firewall_rules }}"
+  when: firewall_rules_all is not defined
 
 - name: Install UFW (Debian/Ubuntu)
   apt:
@@ -101,19 +104,14 @@
     state: present
   when: ansible_os_family == "Debian"
 
-- name: Install firewalld (RHEL/Fedora)
-  dnf:
-    name: firewalld
-    state: present
-  when: ansible_os_family == "RedHat"
-
 - name: Configure UFW firewall rules (Debian/Ubuntu)
   ufw:
     rule: allow
-    port: "{{ item.port }}"
-    proto: "{{ item.proto }}"
+    port: "{{ item.port | default(omit) }}"
+    proto: "{{ item.proto | default('any') }}"
+    from_ip: "{{ item.from | default('any') }}"
     comment: "{{ item.comment }}"
-  loop: "{{ firewall_allowed_ports }}"
+  loop: "{{ firewall_rules_all }}"
   when: ansible_os_family == "Debian"
 
 - name: Enable UFW
@@ -122,17 +120,28 @@
     policy: deny
   when: ansible_os_family == "Debian"
 
-- name: Configure firewalld rules (RHEL/Fedora)
-  firewalld:
-    port: "{{ item.port }}/{{ item.proto }}"
-    permanent: yes
-    state: enabled
-    immediate: yes
-  loop: "{{ firewall_allowed_ports }}"
+- name: Install firewalld (RHEL/Fedora)
+  dnf:
+    name: firewalld
+    state: present
   when: ansible_os_family == "RedHat"
 
-- name: Install Python packages
-  pip:
-    name: "{{ python_packages }}"
-    state: present
-    executable: pip3
+- name: Configure firewalld port rules (RHEL/Fedora)
+  firewalld:
+    port: "{{ item.port | replace(':', '-') }}/{{ item.proto }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ firewall_rules_all | selectattr('from', 'undefined') | list }}"
+  when: ansible_os_family == "RedHat"
+
+- name: Configure firewalld source rules (RHEL/Fedora)
+  firewalld:
+    rich_rule: >-
+      rule family="ipv4" source address="{{ item.from }}"
+      {% if item.port is defined %}port port="{{ item.port | replace(':', '-') }}" protocol="{{ item.proto }}"{% endif %} accept
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ firewall_rules_all | selectattr('from', 'defined') | list }}"
+  when: ansible_os_family == "RedHat"

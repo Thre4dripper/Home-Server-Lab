@@ -1,11 +1,20 @@
 ---
-# Ansible inventory for homelab host(s)
+# Ansible inventory for homelab hosts
+#
+# homelab_servers: k3s server + Docker + cluster tooling (full site.yml)
+# k3s_workers:     k3s agents + Docker (second play in site.yml)
 #
 # Usage:
-#   Single server:    ansible-playbook -i inventory.yml site.yml -e "target_host=homelab.example.com"
-#   Multiple servers: edit the 'homelab_servers' group below and run: ansible-playbook site.yml
+#   Everything:       ansible-playbook site.yml
+#   One group/host:   ansible-playbook site.yml --limit k3s_workers
 
 all:
+  vars:
+    homelab_user: "{{ ansible_user }}"
+    docker_install_compose: true
+    docker_users:
+      - "{{ homelab_user }}"
+
   children:
     homelab_servers:
       hosts:
@@ -20,7 +29,6 @@ all:
 
       vars:
         # Homelab-specific config (override in group_vars/all.yml or host_vars/)
-        homelab_user: "{{ ansible_user }}"
         homelab_repo_url: "https://github.com/Thre4dripper/Home-Server-Lab.git"
         homelab_repo_dest: "/home/{{ homelab_user }}/Home-Server-Lab"
 
@@ -28,7 +36,15 @@ all:
         k3s_version: "v1.37.3+k3s1"
         k3s_install_script_url: "https://get.k3s.io"
 
-        # Docker config
-        docker_install_compose: true
-        docker_users:
-          - "{{ homelab_user }}"
+    k3s_workers:
+      hosts:
+        k3s-worker:
+          ansible_host: 192.168.0.7
+          ansible_user: homelab
+
+      vars:
+        k3s_role: agent
+        k3s_node_labels:
+          - "homelab/role=worker"
+        k3s_version: "{{ hostvars[groups['homelab_servers'][0]]['k3s_version'] }}"
+        k3s_install_script_url: "https://get.k3s.io"

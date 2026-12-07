@@ -1,0 +1,6 @@
+# Ubuntu 26.04 (AppArmor 5): pods get the stacked label cri-containerd.apparmor.d//&unconfined, which the
+# profile's signal rules do not match, so processes in one pod cannot signal each other (Postgres hangs).
+# Run pods without an AppArmor profile, like the Raspberry Pi always did. Host + Docker keep AppArmor.
+version = 3
+[plugins."io.containerd.cri.v1.runtime"]
+  disable_apparmor = true

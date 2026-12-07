@@ -1,0 +1,2 @@
+# k3s flannel VXLAN: checksum offload corrupts SNATed service traffic (e.g. Docker containers -> ClusterIP on another node).
+ACTION=="add", SUBSYSTEM=="net", KERNEL=="flannel.1", RUN+="/usr/sbin/ethtool -K flannel.1 tx-checksum-ip-generic off"

@@ -1,38 +1,20 @@
 ---
-# kubeseal (Sealed Secrets CLI) installation role
+# kubeseal (Sealed Secrets CLI) — installs kubeseal_version, replacing other versions.
 
-- name: Check if kubeseal is already installed
+- name: Read the installed kubeseal version
   command: kubeseal --version
   register: kubeseal_installed
   failed_when: false
   changed_when: false
+  check_mode: false
 
 - name: Install kubeseal
+  when: kubeseal_installed.rc != 0 or kubeseal_version not in kubeseal_installed.stdout
   block:
-    - name: Download kubeseal binary
-      get_url:
-        url: "https://github.com/bitnami-labs/sealed-secrets/releases/download/v{{ kubeseal_version }}/kubeseal-{{ kubeseal_version }}-linux-{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}.tar.gz"
-        dest: /tmp/kubeseal.tar.gz
-        mode: '0644'
-
-    - name: Extract kubeseal
+    - name: Install kubeseal from the release tarball
       unarchive:
-        src: /tmp/kubeseal.tar.gz
+        src: "https://github.com/bitnami-labs/sealed-secrets/releases/download/v{{ kubeseal_version }}/kubeseal-{{ kubeseal_version }}-linux-{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}.tar.gz"
         dest: /usr/local/bin
-        remote_src: yes
+        remote_src: true
         extra_opts: ['kubeseal']
-
-    - name: Make kubeseal executable
-      file:
-        path: /usr/local/bin/kubeseal
         mode: '0755'
-
-    - name: Clean up kubeseal tarball
-      file:
-        path: /tmp/kubeseal.tar.gz
-        state: absent
-  when: kubeseal_installed.rc != 0
-
-- name: Display kubeseal version
-  debug:
-    msg: "✅ kubeseal v{{ kubeseal_version }} installed"

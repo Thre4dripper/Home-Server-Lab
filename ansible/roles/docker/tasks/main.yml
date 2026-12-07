@@ -1,76 +1,110 @@
 ---
-# Docker installation role
+# Docker installation role — Docker CE from Docker's own package repository.
 
-- name: Check if Docker is already installed
-  command: docker --version
-  register: docker_installed
-  failed_when: false
+# k3s pods that use the node's Docker socket get the group via supplementalGroups,
+# so the GID must be the same on every node.
+- name: Look up the group holding the docker GID
+  command: getent group {{ docker_gid }}
+  register: docker_gid_owner
   changed_when: false
+  failed_when: false
+  check_mode: false
 
-- name: Install Docker using official script
+- name: Fail if another group holds the docker GID
+  fail:
+    msg: >-
+      GID {{ docker_gid }} belongs to group '{{ docker_gid_owner.stdout.split(':')[0] }}'.
+      Move it to a free GID first (stop its service, groupmod -g <gid>, chgrp its files).
+  when:
+    - docker_gid_owner.rc == 0
+    - docker_gid_owner.stdout.split(':')[0] != 'docker'
+
+- name: Create the docker group with a fixed GID
+  group:
+    name: docker
+    gid: "{{ docker_gid }}"
+    system: true
+  notify: restart docker
+
+- name: Set Docker package facts
+  set_fact:
+    docker_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
+    docker_packages: >-
+      {{ ['docker-ce', 'docker-ce-cli', 'containerd.io', 'docker-buildx-plugin']
+         + (['docker-compose-plugin'] if docker_install_compose | bool else []) }}
+
+- name: Add the Docker apt repository (Debian/Ubuntu)
+  when: ansible_os_family == "Debian"
   block:
-    - name: Download Docker installation script
-      get_url:
-        url: https://get.docker.com
-        dest: /tmp/get-docker.sh
+    - name: Create the apt keyrings directory
+      file:
+        path: /etc/apt/keyrings
+        state: directory
         mode: '0755'
 
-    - name: Run Docker installation script
-      command: sh /tmp/get-docker.sh
-      args:
-        creates: /usr/bin/docker
+    - name: Download the Docker apt key
+      get_url:
+        url: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+        dest: /etc/apt/keyrings/docker.asc
+        mode: '0644'
 
-    - name: Remove installation script
-      file:
-        path: /tmp/get-docker.sh
-        state: absent
-  when: docker_installed.rc != 0
+    - name: Add the Docker apt source
+      copy:
+        dest: /etc/apt/sources.list.d/docker.list
+        mode: '0644'
+        content: |
+          deb [arch={{ docker_arch }} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/{{ ansible_distribution | lower }} {{ ansible_distribution_release }} stable
+      register: docker_apt_source
+
+    - name: Refresh apt after adding the Docker source
+      apt:
+        update_cache: true
+      when: docker_apt_source.changed
+
+- name: Add the Docker dnf repository (RHEL/Fedora)
+  get_url:
+    url: "https://download.docker.com/linux/{{ 'fedora' if ansible_distribution == 'Fedora' else 'centos' }}/docker-ce.repo"
+    dest: /etc/yum.repos.d/docker-ce.repo
+    mode: '0644'
+  when: ansible_os_family == "RedHat"
+
+- name: Install Docker packages
+  package:
+    name: "{{ docker_packages }}"
+    state: present
 
 - name: Add users to docker group
   user:
     name: "{{ item }}"
     groups: docker
-    append: yes
+    append: true
   loop: "{{ docker_users }}"
-
-- name: Ensure Docker service is enabled and started
-  service:
-    name: docker
-    state: started
-    enabled: yes
 
 - name: Create Docker data directory (if custom path)
   file:
     path: "{{ docker_data_root }}"
     state: directory
-    mode: '0755'
+    mode: '0710'
   when: docker_data_root != "/var/lib/docker"
 
-- name: Configure Docker daemon.json (custom data-root)
+# Only the settings this repo needs; nothing is written when none apply.
+- name: Build daemon.json settings
+  set_fact:
+    docker_daemon_config: >-
+      {{ {}
+         | combine({'data-root': docker_data_root} if docker_data_root != '/var/lib/docker' else {})
+         | combine({'runtimes': {'nvidia': {'args': [], 'path': 'nvidia-container-runtime'}}} if nvidia_gpu | bool else {}) }}
+
+- name: Configure Docker daemon.json
   copy:
     dest: /etc/docker/daemon.json
-    content: |
-      {
-        "data-root": "{{ docker_data_root }}",
-        "log-driver": "json-file",
-        "log-opts": {
-          "max-size": "10m",
-          "max-file": "3"
-        }
-      }
+    content: "{{ docker_daemon_config | to_nice_json(indent=4) }}"
     mode: '0644'
-  when: docker_data_root != "/var/lib/docker"
+  when: docker_daemon_config | length > 0
   notify: restart docker
 
-- name: Verify Docker Compose is installed
-  command: docker compose version
-  register: compose_version
-  changed_when: false
-  failed_when: false
-
-- name: Display Docker installation status
-  debug:
-    msg: |
-      ✅ Docker installed successfully
-      Docker version: {{ docker_installed.stdout | default('') }}
-      Compose version: {{ compose_version.stdout | default('') }}
+- name: Ensure Docker service is enabled and started
+  service:
+    name: docker
+    state: started
+    enabled: true

@@ -1,0 +1,17 @@
+---
+# server | agent
+k3s_role: server
+k3s_service: "{{ 'k3s' if k3s_role == 'server' else 'k3s-agent' }}"
+
+# Agents join the first server in the inventory. The token is only needed to
+# install an agent (server: /var/lib/rancher/k3s/server/node-token); keep it in the vault.
+k3s_server_url: "https://{{ hostvars[groups['homelab_servers'][0]]['ansible_host'] }}:6443"
+# k3s_token: set in the vault
+
+# Interface flannel uses for VXLAN; pin it when the node has more than one NIC.
+k3s_flannel_iface: eth0
+k3s_tls_san_extra: []
+k3s_node_labels: []
+
+# Ubuntu 26.04 (AppArmor 5) stops processes inside a pod from signalling each other.
+k3s_disable_apparmor: true

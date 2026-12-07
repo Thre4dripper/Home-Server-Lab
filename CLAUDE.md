@@ -8,7 +8,7 @@ A dual-stack homelab: **the same services modelled twice**, once for prototyping
 
 - `docker/` — 28 self-contained Compose services. Each directory is standalone: `docker-compose.yml`, `.env.example`, its own ~200-line `setup.sh`, `README.md`. There is **no shared library** between Docker services.
 - `k3s/` — 16 apps + 4 databases + bootstrap infra, reconciled by ArgoCD. Flat manifests per directory, plus a thin `setup.sh` that sources a shared control library.
-- `ansible/` — builds the host itself (base packages, docker, k3s, kubectl, helm, kubeseal). Single host `homelab`.
+- `ansible/` — builds the hosts: the k3s server `homelab` (base, NVIDIA, docker, k3s, kubectl, kubeseal, helm) and the `k3s_workers` group (docker + k3s agent). Interface/DHCP config is deliberately not managed.
 
 The intended workflow is to prototype a service in `docker/`, then promote the working configuration to `k3s/`.
 
@@ -96,9 +96,12 @@ cd ansible
 ansible-playbook site.yml
 ansible-playbook site.yml --check --diff              # dry run
 ansible-playbook site.yml --tags docker
-ansible-playbook site.yml --skip-tags k3s,kubectl,kubeseal,helm
+ansible-playbook site.yml --limit k3s_workers
 ansible-vault edit group_vars/vault.yml               # re-encrypts on save
+ansible-playbook site.yml -e @group_vars/vault.yml --ask-vault-pass   # vault is opt-in (new agent join, registry token)
 ```
+
+Needs the `ansible.posix` and `community.general` collections. A changed k3s `config.yaml` or containerd drop-in restarts k3s; the role never upgrades k3s on a running node (it only warns about drift).
 
 ## Docs are generated — frontmatter is the source of truth
 

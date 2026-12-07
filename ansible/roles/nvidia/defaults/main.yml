@@ -1,0 +1,3 @@
+---
+# Ubuntu driver package; the "-open" kernel modules need a Turing or newer GPU.
+nvidia_driver_package: nvidia-driver-595-server-open

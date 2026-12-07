@@ -1,8 +1,8 @@
 ---
-# Per-host network config for the primary Raspberry Pi homelab node.
-# Global defaults live in group_vars/all.yml.
+# k3s server node. Global defaults live in group_vars/all.yml.
 
-# WiFi credentials — SSID is non-sensitive, password lives in vault.yml.
-# Add to vault:  ansible-vault edit ansible/group_vars/vault.yml
-#   netplan_wifi_password: "your-wifi-password"
-netplan_wifi_ssid: "ACTFIBRE_5G"
+nvidia_gpu: true
+
+k3s_tls_san_extra:
+  - homelab.local
+  - homelab.home.arpa

@@ -1,0 +1,7 @@
+---
+# Chart repos for the bootstrap infra (Traefik, cert-manager, ArgoCD).
+# Sealed Secrets installs from its GitHub release chart, not a repo.
+helm_repos:
+  - { name: traefik, url: "https://traefik.github.io/charts" }
+  - { name: jetstack, url: "https://charts.jetstack.io" }
+  - { name: argo, url: "https://argoproj.github.io/argo-helm" }

@@ -1,10 +1,10 @@
 ---
-# Global variables for all homelab servers
+# Global variables for all homelab hosts
 #
 # These can be overridden per-host in host_vars/<hostname>.yml
 
 # ─── System ──────────────────────────────────────────────────────────────────
-timezone: "UTC"
+timezone: "Etc/UTC"
 locale: "en_US.UTF-8"
 
 # ─── SSH Hardening ───────────────────────────────────────────────────────────
@@ -22,18 +22,29 @@ k3s_data_dir: "/var/lib/rancher/k3s"
 # docker_data_root: "/mnt/ssd/docker"
 # k3s_data_dir: "/mnt/ssd/k3s"
 
-# ─── Networking ──────────────────────────────────────────────────────────────
-# Firewall rules (UFW) — allow these ports
-firewall_allowed_ports:
+# ─── Docker ──────────────────────────────────────────────────────────────────
+# docker group GID, the same on every node. k3s manifests that mount the
+# Docker socket use it in supplementalGroups.
+docker_gid: 988
+
+# Hosts with an NVIDIA GPU set this in host_vars (driver, container toolkit,
+# Docker runtime).
+nvidia_gpu: false
+
+# ─── Firewall (UFW / firewalld) ──────────────────────────────────────────────
+# Each rule takes port/proto, a source (from), or both. LoadBalancer ports are
+# DNATed by k3s before the INPUT chain, so they need no rule here. Workers in
+# the inventory are allowed flannel VXLAN automatically.
+firewall_rules:
   - { port: "22", proto: "tcp", comment: "SSH" }
-  - { port: "80", proto: "tcp", comment: "HTTP (Traefik/NPM)" }
-  - { port: "443", proto: "tcp", comment: "HTTPS (Traefik/NPM)" }
+  - { port: "80", proto: "tcp", comment: "HTTP (Traefik)" }
+  - { port: "443", proto: "tcp", comment: "HTTPS (Traefik)" }
   - { port: "6443", proto: "tcp", comment: "k3s API" }
   - { port: "8080:8900", proto: "tcp", comment: "Homelab services" }
-
-# DHCP route metrics. Lower metric wins when both interfaces have a default route.
-netplan_eth0_route_metric: 100
-netplan_wlan0_route_metric: 200
+  - { port: "8123", proto: "tcp", comment: "Home Assistant" }
+  - { port: "5353", proto: "udp", comment: "mDNS (avahi)" }
+  - { from: "10.42.0.0/16", comment: "k3s pods" }
+  - { from: "10.43.0.0/16", comment: "k3s services" }
 
 # ─── Tools ───────────────────────────────────────────────────────────────────
 # Additional CLI tools to install
@@ -62,27 +73,17 @@ kubeseal_version: "0.41.2"
 # Helm
 helm_version: "4.3.3"
 
-# Python packages (for GitHub Actions scripts, etc.)
+# Python modules for the repo's scripts, as distro packages
 python_packages:
-  - pyyaml
-  - jinja2
-  - requests
+  Debian: [python3-yaml, python3-jinja2, python3-requests]
+  RedHat: [python3-pyyaml, python3-jinja2, python3-requests]
 
 # ─── Homelab Repo ────────────────────────────────────────────────────────────
-# Clone the repo if it doesn't exist
-homelab_clone_repo: true
-
-# Run initial setup after cloning (creates .env files, etc.)
-homelab_run_initial_setup: false  # Set to true to auto-scaffold on first boot
+# The cluster syncs from git through ArgoCD; a checkout on the host is optional.
+homelab_clone_repo: false
 
 # ─── Forgejo Container Registry ──────────────────────────────────────────────
-# Used by k3s to pull images from the Forgejo registry cluster-wide.
-# Set forgejo_registry_token in Ansible Vault — never plain-text here.
-#   ansible-vault edit ansible/group_vars/all.yml
-# Or store in a separate vault file:
-#   ansible-vault edit ansible/group_vars/vault.yml
+# Lets k3s pull from the Forgejo registry cluster-wide. Only applied when
+# forgejo_registry_token is set — keep it in group_vars/vault.yml.
 forgejo_domain: "forgejo.home.ijlalahmad.dev"
 forgejo_registry_username: "ijlal"
-# forgejo_registry_token: !vault |   # set this in vault
-#   $ANSIBLE_VAULT;1.1;AES256
-#   ...
