@@ -4,16 +4,14 @@ metadata:
   name: pihole-env
   namespace: dashboard-network
 data:
-  SERVERIP: "192.168.0.5"
-  PIHOLE_DNS_: "1.1.1.1;1.0.0.1"
-  DNSMASQ_LISTENING: "all"
-  VIRTUAL_HOST: "pihole.home.ijlalahmad.dev"
-  FTLCONF_LOCAL_IPV4: "192.168.0.5"
-  FTLCONF_dns_listeningMode: "ALL"
-  REV_SERVER: "true"
-  REV_SERVER_DOMAIN: "local"
-  REV_SERVER_TARGET: "192.168.0.1"
-  REV_SERVER_CIDR: "192.168.0.0/24"
-  PIHOLE_UID: "1000"
-  PIHOLE_GID: "1000"
+  # Pi-hole v6 reads any pihole.toml key from FTLCONF_<section>_<key>. Keys set
+  # here are locked in the web UI; blocklists, allow/deny lists and local DNS
+  # records are managed in the UI and persisted on the PVC.
   TZ: "Etc/UTC"
+  # Queries reach the pod through a hostPort DNAT, so they never look "local".
+  FTLCONF_dns_listeningMode: "ALL"
+  FTLCONF_dns_upstreams: "1.1.1.1;1.0.0.1"
+  # No NTP server/client: the node keeps time, and the pod lacks SYS_TIME.
+  FTLCONF_ntp_ipv4_active: "false"
+  FTLCONF_ntp_ipv6_active: "false"
+  FTLCONF_ntp_sync_active: "false"

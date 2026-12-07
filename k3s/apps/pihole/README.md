@@ -2,7 +2,7 @@
 name: "Pi-hole"
 category: "🌐 Network & Ingress"
 purpose: "Network-wide Ad Blocker & DNS"
-description: "DNS sinkhole that blocks ads and trackers for every device on the LAN. Runs with hostNetwork to claim port 53 directly on the Pi. Custom local DNS records (e.g. *.home.ijlalahmad.dev) are projected from a ConfigMap."
+description: "Pi-hole v6 DNS sinkhole that blocks ads and trackers for every device on the LAN. Parked by default (replicas 0): DNS for the whole network should not depend on the cluster, so the active instance runs from docker/pihole on an always-on host."
 icon: "🛡️"
 namespace: "dashboard-network"
 external_port: "8110"
@@ -16,126 +16,91 @@ components:
   - pvc
 features:
   - "Network-wide DNS-level ad and tracker blocking"
-  - "Local DNS records via ConfigMap (custom dnsmasq.d snippet)"
-  - "Detailed query analytics dashboard"
-  - "hostNetwork for native port 53 (UDP/TCP)"
+  - "Settings declared as FTLCONF_* env vars (locked in the UI)"
+  - "Port 53 published on the node IP via hostPort"
   - "Admin password sealed in git"
-  - "Persistent gravity DB and query logs on PVC"
-resource_usage: "~150MB RAM"
+  - "Gravity DB and query log persisted on a hostPath PV"
+resource_usage: "~50-150MB RAM"
 ---
 
-# Pi-hole — DNS Sinkhole & Local DNS
+# Pi-hole (k3s)
 
-Cluster + LAN DNS authority. Blocks ads / trackers via aggregated blocklists, **and** serves the internal `*.home.ijlalahmad.dev` and `*.lan` zones for the homelab. Bound to host port 53 via `hostNetwork: true` — only one Pi-hole Pod can run on the host.
+Pi-hole v6 as a single pod. DNS is published on the node IP with `hostPort: 53`; the admin UI is behind Traefik and a LoadBalancer Service.
 
-## Features
+> **Parked.** The Deployment ships with `replicas: 0` and `paused: true`. A cluster outage would take DNS down for every device on the network, so the live instance runs from [`docker/pihole`](../../../docker/pihole/) on a separate always-on host. Run only one of the two, so there is one set of lists to manage.
 
-- **Block lists**: tens of thousands of trackers, malware, ads
-- **Local DNS**: `pihole.home.ijlalahmad.dev`, `homepage.home.ijlalahmad.dev`, … all resolved locally
-- **Analytics**: per-client query timeline, top blocked, top permitted
-- **Allow / Block lists** managed via the web admin
-- **DHCP** capability (disabled in this setup; router runs DHCP)
-- **Persistent**: query logs + gravity DB live on the PVC
+## Configuration
+
+Pi-hole v6 reads any `pihole.toml` key from an `FTLCONF_<section>_<key>` env var. The v5 variables (`SERVERIP`, `PIHOLE_DNS_`, `DNSMASQ_LISTENING`, `REV_SERVER*`, `WEBPASSWORD` as an env name) are ignored by v6.
+
+| Setting | Where | Value |
+|---|---|---|
+| `dns.listeningMode` | `configmap.yaml` | `ALL` (queries arrive via a DNAT, never "local") |
+| `dns.upstreams` | `configmap.yaml` | Cloudflare `1.1.1.1;1.0.0.1` |
+| `ntp.*.active` | `configmap.yaml` | `false` (the node keeps time) |
+| `webserver.api.password` | `sealedsecret.yaml` key `WEBPASSWORD` | mapped to `FTLCONF_webserver_api_password` in the Deployment |
+
+Keys set by env are read-only in the web UI. Blocklists, allow/deny lists and local DNS records are managed in the UI and stored in `/etc/pihole` on the PV.
 
 ## Kubernetes Architecture
 
 | Resource | Type | Purpose |
-|----------|------|---------|
-| `pihole` | Deployment | `hostNetwork: true`, owns ports 53/UDP, 53/TCP |
-| `pihole` | Service (LoadBalancer) | Admin web UI on port `8110` |
-| `pihole` | Ingress | Hosts `pihole.home.ijlalahmad.dev` |
-| `pihole-custom-dns` | ConfigMap | Mounted as `/etc/dnsmasq.d/02-custom.conf` |
-| `pihole-secrets` | SealedSecret → Secret | `WEBPASSWORD` for admin login |
-| `pihole-data` | PVC | etc-pihole + etc-dnsmasq.d state |
-
-## Why `hostNetwork`
-
-- Port 53 is privileged and broadcast-heavy
-- `hostNetwork: true` lets Pi-hole own port 53 on the node IP without translation
-- Trade-off: only one Pi-hole per node (fine — there's only one Pi)
+|---|---|---|
+| `pihole` | Deployment | `hostPort` 53/TCP+UDP, `Recreate` strategy |
+| `pihole` | Service (LoadBalancer) | Admin UI on port `8110` |
+| `pihole` | IngressRoute | `pihole.home.ijlalahmad.dev` |
+| `pihole-env` | ConfigMap | `FTLCONF_*` settings |
+| `pihole-secret` | SealedSecret | `WEBPASSWORD` |
+| `pihole-config` | PV + PVC | hostPath `/etc/pihole` |
 
 ## Prerequisites
 
-- The Pi's port 53 is free (don't run `systemd-resolved`'s stub listener — disable it)
-- Sealed Secrets controller installed
-- A StorageClass for the PVC
+- Port 53 free on the node. On Ubuntu, systemd-resolved's stub listener holds `127.0.0.53:53`; disable only the stub:
+  ```bash
+  sudo mkdir -p /etc/systemd/resolved.conf.d
+  printf '[Resolve]\nDNSStubListener=no\n' | sudo tee /etc/systemd/resolved.conf.d/10-no-stub-listener.conf
+  sudo ln -sf /run/systemd/resolve/resolv.conf /etc/resolv.conf
+  sudo systemctl restart systemd-resolved
+  ```
+- Sealed Secrets controller installed.
 
-## Quick Start
+## Enabling it
 
 ```bash
 cd k3s/apps/pihole
-./setup.sh deploy
+./setup.sh enable      # writes replicas: 1 and drops paused: true; commit + push
 ./setup.sh status
 ```
 
-Open `https://pihole.home.ijlalahmad.dev/admin` (or `http://<node-ip>:8110/admin`).
-
-Then point your **router's DNS** at the Pi's IP — every device on the LAN now uses Pi-hole.
-
-## Manifests
-
-| File | What's inside |
-|------|---------------|
-| `deployment.yaml` | hostNetwork pod, mounts PVC + ConfigMap + Secret |
-| `service.yaml` | LoadBalancer Service on TCP `8110` (web UI) |
-| `ingress.yaml` | Traefik IngressRoute for `pihole.home.ijlalahmad.dev` |
-| `configmap.yaml` | `02-custom.conf` with all `*.home.ijlalahmad.dev` records |
-| `sealedsecret.yaml` | `WEBPASSWORD` for the admin UI |
-| `pvc.yaml` | `ReadWriteOnce` PVC for `/etc/pihole` + `/etc/dnsmasq.d` |
-
-## Local DNS Records
-
-Edit `configmap.yaml` to add a record:
-
-```ini
-# /etc/dnsmasq.d/02-custom.conf
-address=/homepage.<your-domain>/<node-ip>
-address=/jellyfin.<your-domain>/<node-ip>
-address=/argocd.<your-domain>/<node-ip>
-```
-
-Apply and restart Pi-hole:
-
-```bash
-git add configmap.yaml && git commit -m "pihole: add new local record"
-git push
-# ArgoCD picks it up; or apply manually:
-kubectl apply -f configmap.yaml
-./setup.sh restart
-```
+Then open `https://pihole.home.ijlalahmad.dev/admin`, add blocklists under **Lists**, run **Tools → Update Gravity**, and set the node IP as the DNS server in your router's DHCP settings.
 
 ## Secret Workflow
 
 ```bash
-kubectl create secret generic pihole-secrets \
+kubectl create secret generic pihole-secret \
   --namespace dashboard-network \
-  --from-literal=WEBPASSWORD=$(pwgen 24 1) \
-  --dry-run=client -o yaml > /tmp/secret.yaml
+  --from-literal=WEBPASSWORD="$(openssl rand -base64 18)" \
+  --dry-run=client -o yaml > secret.yaml
 
-../../scripts/seal.sh /tmp/secret.yaml > sealedsecret.yaml
+./setup.sh seal
 ```
 
 ## Management Commands
 
 ```bash
-./setup.sh deploy
-./setup.sh status
-./setup.sh logs        # tail dnsmasq + lighttpd
-./setup.sh exec        # shell inside the pod
-./setup.sh restart
-./setup.sh undeploy    # PVC retained
+./setup.sh help        # full list
+./setup.sh status | logs | shell | restart
+./setup.sh disable     # replicas 0 in git
+./setup.sh teardown    # PVC retained
 ```
 
 ## Troubleshooting
 
-- **Port 53 already in use** → disable `systemd-resolved` stub on the host (`DNSStubListener=no`)
-- **Web admin loops on login** → reseal `WEBPASSWORD`; restart pod
-- **Records not resolving** → ConfigMap not mounted at `/etc/dnsmasq.d/`; check pod spec
-- **No analytics after restart** → PVC didn't bind; check `kubectl describe pvc`
-- **Other devices still see ads** → router DNS not pointed at Pi, or device hardcoded to 8.8.8.8
+- **Pod pending / port conflict** → something on the node holds port 53; see Prerequisites.
+- **Login fails** → the password comes only from the secret; reseal it and restart the pod.
+- **Devices still see ads** → router DHCP still hands out another DNS server, or the device uses hardcoded DNS / DNS-over-HTTPS.
 
 ## Links
 
-- [Pi-hole Docs](https://docs.pi-hole.net/)
-- [Local DNS records guide](https://docs.pi-hole.net/guides/dns/custom-dns/)
-- [`pihole` CLI reference](https://docs.pi-hole.net/main/post-install/)
+- [Pi-hole docs](https://docs.pi-hole.net/)
+- [Docker image and FTLCONF variables](https://github.com/pi-hole/docker-pi-hole)
