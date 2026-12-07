@@ -235,7 +235,7 @@ graph LR
 | [**Homarr**](./homarr/) | Homepage Dashboard | Customizable homepage dashboard, Service integration and monitoring, Modern r... | ~200MB RAM |
 | [**Homepage**](./homepage/) | Homepage Dashboard | YAML-based configuration, Docker integration with container stats, Service he... | ~128MB RAM |
 | [**Nginx Proxy Manager**](./nginx-ui/) | Reverse Proxy Management UI | Web UI for reverse proxy setup, Free SSL with Let's Encrypt, Access lists and... | ~400MB RAM |
-| [**Pi-hole**](./pihole/) | Network Ad Blocker | Network-wide ad blocking, DNS-level filtering, Detailed query analytics | ~100MB RAM |
+| [**Pi-hole**](./pihole/) | Network Ad Blocker | Network-wide ad and tracker blocking, Settings declared as FTLCONF_* env vars... | ~50-150MB RAM |
 | [**Twingate Connector**](./twingate/) | Zero-Trust Remote Access | Outbound-only connector for safe remote access, Automatic labeling for auditi... | ~75MB RAM |
 
 

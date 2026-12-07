@@ -1,34 +1,36 @@
 services:
   pihole:
+    image: pihole/pihole:2026.11.0
     container_name: pihole
-    image: pihole/pihole:latest
+    hostname: pihole
     restart: unless-stopped
-    env_file: .env
-    environment:
-      SERVERIP: "${PIHOLE_IP}"
-      PIHOLE_DNS_: "${DNS1};${DNS2}"
-      DNSMASQ_LISTENING: "all"
-      VIRTUAL_HOST: "pihole.lan"
-      FTLCONF_LOCAL_IPV4: "${PIHOLE_IP}"
-      FTLCONF_dns_listeningMode: "ALL"
-      REV_SERVER: "true"
-      REV_SERVER_DOMAIN: "local"
-      REV_SERVER_TARGET: "${ROUTER_IP}"
-      REV_SERVER_CIDR: "${NETWORK_CIDR}"
-      PIHOLE_UID: 1000
-      PIHOLE_GID: 1000
     ports:
-      - "53:53/tcp"      # Pi-hole DNS over TCP
-      - "53:53/udp"      # Pi-hole DNS over UDP
-      - "8080:80/tcp"      # Pi-hole web interface on port 8080
-      # If HTTPS is needed later, expose it after enabling inside Pi-hole
-      # - "8443:443/tcp"     # (Optional) Pi-hole HTTPS on port 8443
+      # DNS for the whole LAN. Port 53 must be free on the host: setup.sh turns
+      # off systemd-resolved's stub listener, which otherwise holds it.
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "${PIHOLE_WEB_PORT:-8110}:80/tcp"
+    environment:
+      TZ: ${TZ:-UTC}
+      # Pi-hole v6 reads any pihole.toml key from FTLCONF_<section>_<key>.
+      # Keys set here are locked in the web UI; everything else (blocklists,
+      # allow/deny lists, local DNS records) is managed in the UI and kept in
+      # ./etc-pihole.
+      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD}
+      # Queries arrive through Docker's bridge, so they never look "local".
+      FTLCONF_dns_listeningMode: ALL
+      FTLCONF_dns_upstreams: ${PIHOLE_UPSTREAMS:-1.1.1.1;1.0.0.1}
+      # No NTP server/client: the host keeps time, and the container lacks SYS_TIME.
+      FTLCONF_ntp_ipv4_active: "false"
+      FTLCONF_ntp_ipv6_active: "false"
+      FTLCONF_ntp_sync_active: "false"
     volumes:
-      - ./pihole-data:/etc/pihole
-      - ./dnsmasq-data:/etc/dnsmasq.d
+      - ./etc-pihole:/etc/pihole
     cap_add:
-      - NET_ADMIN
-    dns:
-      - 127.0.0.1
-      - "${DNS1}"
-      - "${DNS2}"
+      - SYS_NICE   # lets FTL raise its own priority (misc.nice); DNS works without it
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 64M

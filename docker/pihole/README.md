@@ -2,274 +2,85 @@
 name: "Pi-hole"
 category: "🏡 Dashboard & Network Services"
 purpose: "Network Ad Blocker"
-description: "DNS-level ad blocking for network-wide protection and enhanced privacy"
+description: "Pi-hole v6 DNS sinkhole that blocks ads and trackers for every device on the LAN"
 icon: "🛡️"
 features:
-  - "Network-wide ad blocking"
-  - "DNS-level filtering"
-  - "Detailed query analytics"
-resource_usage: "~100MB RAM"
+  - "Network-wide ad and tracker blocking"
+  - "Settings declared as FTLCONF_* env vars"
+  - "Per-client query analytics"
+resource_usage: "~50-150MB RAM"
 ---
 
-# Pi-hole DNS Server Docker Setup
+# Pi-hole (Docker)
 
-This Docker Compose setup provides Pi-hole DNS server with local DNS management and ad-blocking capabilities.
+Pi-hole v6 serving DNS on port 53 of the host for the whole LAN. Run it on an always-on host that doesn't depend on anything else in the homelab: when it is down, devices that only have Pi-hole as their DNS server can't resolve anything.
 
 ## Quick Start
 
-### Using the Setup Script (Recommended)
+```bash
+cp .env.example .env    # optional: setup.sh creates it and generates a password
+./setup.sh
+./setup.sh test
+```
 
-1. **Run the setup script:**
-   ```bash
-   ./setup.sh
-   ```
-   This will automatically configure Pi-hole, set up local DNS entries, and verify the installation.
+`setup.sh` creates `.env`, frees port 53 (see below), starts the container and waits for the web UI.
 
-### Manual Setup
+Then:
 
-1. **Start the service:**
-   ```bash
-   docker compose up -d
-   ```
-
-2. **Set admin password:**
-   ```bash
-   docker exec pihole pihole setpassword 'your-password'
-   ```
-
-## Access Information
-
-- **Web Interface**: http://YOUR_HOST_IP:8080/admin/
-- **Admin Password**: admin123 (configurable in `.env`)
-- **DNS Server**: YOUR_HOST_IP:5300 (UDP/TCP)
+1. Open `http://<host-ip>:8110/admin/` and log in with `PIHOLE_PASSWORD` from `.env`.
+2. Add blocklists under **Lists**, then run **Tools → Update Gravity**.
+3. In your router's **DHCP server** settings (not the WAN/internet DNS), set `<host-ip>` as the DNS server.
 
 ## Configuration
 
-### Environment Variables
+`.env`:
 
-Edit the `.env` file to customize:
-- `PIHOLE_IP` - Pi-hole server IP (auto-detected)
-- `ROUTER_IP` - Your router IP (auto-detected)
-- `NETWORK_CIDR` - Your network range (auto-detected)
-- `WEBPASSWORD` - Admin interface password
-- `TZ` - Timezone setting
-- `DNS1` & `DNS2` - Upstream DNS servers
+| Variable | Default | Purpose |
+|---|---|---|
+| `PIHOLE_PASSWORD` | generated | Admin UI password |
+| `PIHOLE_WEB_PORT` | `8110` | Host port for the web UI |
+| `PIHOLE_UPSTREAMS` | `"1.1.1.1;1.0.0.1"` | Upstream resolvers (keep the quotes) |
+| `TZ` | `UTC` | Timezone for logs |
 
-### Local DNS Entries
+Pi-hole v6 reads any `pihole.toml` key from an `FTLCONF_<section>_<key>` env var; `docker-compose.yml` sets the password, upstreams, `dns.listeningMode=ALL` (queries arrive through Docker's bridge, so none look local) and turns off the built-in NTP server. Keys set by env are read-only in the UI. Everything else — blocklists, allow/deny lists, local DNS records — is managed in the UI and stored in `./etc-pihole`.
 
-Edit the `dns-entries.conf` file to add custom local DNS mappings:
+The v5 variables (`WEBPASSWORD`, `SERVERIP`, `PIHOLE_DNS_`, `DNSMASQ_LISTENING`, `REV_SERVER*`) are ignored by v6.
 
-```bash
-# Format: domain=ip_address
-pihole.lan=192.168.0.108
-n8n.lan=192.168.0.108
-homeassistant.lan=192.168.0.109
-nas.lan=192.168.0.110
-```
+## Port 53 and systemd-resolved
 
-**Features:**
-- Domain-to-IP mapping with flexible configuration
-- Comments supported (lines starting with #)
-- Easy to version control and backup
-- Apply changes by re-running `./setup.sh`
+On Ubuntu/Debian, systemd-resolved's stub listener holds `127.0.0.53:53`, which stops Docker from publishing port 53. `setup.sh` turns off **only the stub**:
 
-### Network Configuration
+- writes `/etc/systemd/resolved.conf.d/10-no-stub-listener.conf` (`DNSStubListener=no`)
+- points `/etc/resolv.conf` at `/run/systemd/resolve/resolv.conf` (previous link saved as `/etc/resolv.conf.pre-pihole`)
 
-Pi-hole runs on **port 5300** instead of the standard port 53 to avoid conflicts with system DNS.
+The host keeps resolving through resolved with the DNS servers it gets from DHCP. To undo: delete the drop-in, restore the old `/etc/resolv.conf` link, `sudo systemctl restart systemd-resolved`.
 
-**To use Pi-hole as your DNS server:**
-1. Set your device's DNS to your Pi-hole IP
-2. Or configure your router's DHCP to use Pi-hole as DNS server
+## Router DNS: what to hand out
 
-## Data Persistence
+| DHCP DNS servers | Blocking | When the Pi-hole host is down |
+|---|---|---|
+| Pi-hole only (or Pi-hole in both fields) | Everything | No DNS until it's back |
+| Pi-hole + a public resolver | Most; some leak, since many clients query both servers | Keeps working |
 
-Data is stored in local directories:
-- `./pihole-data/` - Pi-hole configuration, logs, and blocklists
-- `./dnsmasq-data/` - DNS configuration files
+Some routers fill a blank secondary field with their own address or the ISP's DNS, which leaks queries; entering the Pi-hole IP in both fields prevents that.
 
-## Security Notes
-
-**Important for Production:**
-1. Change the default password in `.env`
-2. Use proper firewall rules (only allow DNS from local network)
-3. Regularly update Pi-hole: `docker compose pull && docker compose up -d`
-4. Monitor access logs for suspicious activity
-
-## Useful Commands
+## Commands
 
 ```bash
-# View logs
-docker compose logs -f
-
-# View Pi-hole logs specifically
-docker compose logs -f pihole
-
-# Restart Pi-hole
-docker compose restart
-
-# Update to latest Pi-hole image
-docker compose pull
-docker compose up -d
-
-# Access Pi-hole CLI
-docker exec pihole pihole
-
-# Update blocklists manually
-docker exec pihole pihole -g
-
-# View current DNS queries
-docker exec pihole pihole -t
-
-# Add domain to whitelist
-docker exec pihole pihole -w example.com
-
-# Add domain to blacklist
-docker exec pihole pihole -b example.com
+./setup.sh            # setup (default)
+./setup.sh start | stop | restart | logs | shell | status
+./setup.sh test       # resolve, block and web UI checks
+./setup.sh gravity    # re-download blocklists
+./setup.sh update     # pull the pinned image and recreate
 ```
 
-## DNS Testing
+## Backup
 
-Test your Pi-hole installation:
-
-```bash
-# Test external DNS resolution
-dig @YOUR_PIHOLE_IP -p 5300 google.com
-
-# Test local DNS resolution
-dig @YOUR_PIHOLE_IP -p 5300 pihole.lan
-
-# Test from another device
-nslookup google.com YOUR_PIHOLE_IP
-```
+**Settings → Teleporter** exports settings, lists and local records as one archive, or back up `./etc-pihole` (stop the container first for a consistent `gravity.db`).
 
 ## Troubleshooting
 
-### Common Issues
-
-1. **Web interface not accessible**
-   - Check if port 8080 is available
-   - Verify container is running: `docker compose ps`
-   - Check logs: `docker compose logs pihole`
-
-2. **DNS not resolving**
-   - Ensure UDP port 5300 is open
-   - Check if Pi-hole DNS service is running: `docker exec pihole netstat -ln | grep :53`
-   - Verify your device is using Pi-hole as DNS
-
-3. **Local domains not resolving**
-   - Check `dns-entries.conf` format
-   - Re-run `./setup.sh` to apply changes
-   - Verify domains were added: `docker exec pihole cat /etc/pihole/pihole.toml | grep hosts`
-
-4. **Permission issues**
-   - Ensure Docker can access the volume directories
-   - Check directory ownership: `ls -la pihole-data dnsmasq-data`
-
-5. **Container won't start**
-   - Check for port conflicts: `netstat -ln | grep :8080`
-   - Verify environment file: `cat .env`
-   - Try manual start: `docker compose up` (without -d flag)
-
-### Port Conflicts
-
-If you need to change ports, edit `docker-compose.yml`:
-```yaml
-ports:
-  - "5353:53/tcp"      # Change DNS port
-  - "5353:53/udp"      # Change DNS port
-  - "8081:80/tcp"      # Change web interface port
-```
-
-### Reset Configuration
-
-To completely reset Pi-hole:
-```bash
-docker compose down
-sudo rm -rf pihole-data dnsmasq-data
-./setup.sh
-```
-
-## Advanced Configuration
-
-### Custom Blocklists
-
-Add custom blocklists via the web interface:
-1. Go to **Group Management** → **Adlists**
-2. Add your blocklist URLs
-3. Update gravity: **Tools** → **Update Gravity**
-
-### DHCP Server
-
-Pi-hole can act as a DHCP server:
-1. Disable DHCP on your router
-2. Enable DHCP in Pi-hole web interface
-3. Configure DHCP range and gateway
-
-### Conditional Forwarding
-
-For better local name resolution:
-1. Go to **Settings** → **DNS**
-2. Enable "Conditional forwarding"
-3. Set local network details
-
-## Monitoring
-
-### Key Metrics to Monitor
-- Query volume and blocked percentage
-- Response times
-- Top blocked domains
-- Client activity
-
-### Log Files
-- Query log: Available in web interface
-- FTL log: `docker exec pihole tail -f /var/log/pihole/FTL.log`
-- Dnsmasq log: Available if logging is enabled
-
-## Backup and Restore
-
-### Backup Configuration
-```bash
-# Backup Pi-hole settings
-docker exec pihole pihole -a -t
-
-# Backup entire configuration
-tar -czf pihole-backup.tar.gz pihole-data dnsmasq-data dns-entries.conf .env
-```
-
-### Restore Configuration
-```bash
-# Extract backup
-tar -xzf pihole-backup.tar.gz
-
-# Restart Pi-hole
-docker compose down && docker compose up -d
-```
-
-## Integration
-
-### With Other Services
-- **Router**: Set Pi-hole as primary DNS in DHCP settings
-- **Home Assistant**: Use local DNS entries for internal communication
-- **Docker containers**: Add `dns: [YOUR_PIHOLE_IP]` to docker-compose files
-
-### API Usage
-Pi-hole provides a REST API for automation:
-```bash
-# Get statistics
-curl "http://YOUR_PIHOLE_IP:8080/admin/api.php"
-
-# Get query log
-curl "http://YOUR_PIHOLE_IP:8080/admin/api.php?queryLog"
-```
-
-## Performance Tuning
-
-### For High Query Volume
-- Increase cache size in dnsmasq configuration
-- Use SSD storage for better I/O performance
-- Monitor memory usage and adjust if needed
-
-### Network Optimization
-- Place Pi-hole close to your router
-- Use wired connection instead of Wi-Fi when possible
-- Consider multiple Pi-hole instances for redundancy
+- **`address already in use` on port 53** → something else holds port 53: `sudo ss -lntup 'sport = :53'`.
+- **Query log shows only one client** → DNS is going through the router; point the router's DHCP DNS at Pi-hole instead of its WAN DNS.
+- **A site broke** → find the blocked domain in the query log and allow it.
+- **Devices still see ads** → they use hardcoded DNS or DNS-over-HTTPS (browsers, smart TVs).

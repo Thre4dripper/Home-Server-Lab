@@ -1,6 +1,5 @@
-# Pi-hole Data Directories
-pihole-data/
-dnsmasq-data/
+# Pi-hole data directory
+etc-pihole/
 
 # Environment files (keep .env.example)
 .env
@@ -16,9 +15,6 @@ dnsmasq-data/
 *.backup
 *.bak
 pihole-backup*.tar.gz
-
-# Local DNS configuration (uncomment if you want to keep this private)
-# dns-entries.conf
 
 # Pi-hole specific files
 custom.list
