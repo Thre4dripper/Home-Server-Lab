@@ -20,6 +20,8 @@ spec:
       labels:
         app: filebrowser-quantum
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: homelab
       # root: /home/homelab holds files owned by several UIDs
       securityContext:
         runAsUser: 0

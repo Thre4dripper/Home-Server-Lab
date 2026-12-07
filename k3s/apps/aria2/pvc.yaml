@@ -11,6 +11,13 @@ spec:
   hostPath:
     path: /home/homelab/pendrive/downloads
     type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
   claimRef:
     name: aria2-downloads
     namespace: downloads
@@ -42,6 +49,13 @@ spec:
   hostPath:
     path: /home/homelab/k3s-volumes/apps/aria2/config
     type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
   claimRef:
     name: aria2-config
     namespace: downloads

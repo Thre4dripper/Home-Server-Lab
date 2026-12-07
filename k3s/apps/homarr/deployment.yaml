@@ -18,6 +18,8 @@ spec:
       labels:
         app: homarr
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: homelab
       serviceAccountName: homarr
       containers:
         - name: homarr

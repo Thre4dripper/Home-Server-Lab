@@ -18,6 +18,8 @@ spec:
       labels:
         app: n8n
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: homelab
       # n8n service account has cluster-admin — required for the Kubernetes node
       # credential type "Automatic" (in-cluster config via pod service account token).
       serviceAccountName: n8n

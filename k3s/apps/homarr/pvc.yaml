@@ -11,6 +11,13 @@ spec:
   hostPath:
     path: /home/homelab/k3s-volumes/apps/homarr/appdata
     type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
   claimRef:
     name: homarr-appdata
     namespace: dashboard-network

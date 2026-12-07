@@ -18,6 +18,8 @@ spec:
       labels:
         app: home-assistant
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: homelab
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       containers:

@@ -17,6 +17,13 @@ spec:
   hostPath:
     path: /home/homelab/k3s-volumes/apps/vaultwarden/data
     type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
   claimRef:
     name: vaultwarden-data
     namespace: security

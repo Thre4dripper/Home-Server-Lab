@@ -11,6 +11,13 @@ spec:
   hostPath:
     path: /home/homelab/k3s-volumes/apps/home-assistant/config
     type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
   claimRef:
     name: home-assistant-config
     namespace: automation

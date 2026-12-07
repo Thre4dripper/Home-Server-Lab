@@ -19,6 +19,8 @@ spec:
       labels:
         app: backrest
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: homelab
       serviceAccountName: backrest
       # Root is required so pre-backup hooks can read all source paths and
       # exec into database pods via kubectl.

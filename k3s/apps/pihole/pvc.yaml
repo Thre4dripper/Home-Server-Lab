@@ -11,6 +11,13 @@ spec:
   hostPath:
     path: /home/homelab/k3s-volumes/apps/pihole/config
     type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
   claimRef:
     name: pihole-config
     namespace: dashboard-network
@@ -42,6 +49,13 @@ spec:
   hostPath:
     path: /home/homelab/k3s-volumes/apps/pihole/dnsmasq
     type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
   claimRef:
     name: pihole-dnsmasq
     namespace: dashboard-network

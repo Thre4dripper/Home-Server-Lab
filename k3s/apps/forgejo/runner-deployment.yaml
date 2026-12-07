@@ -19,6 +19,8 @@ spec:
       labels:
         app: forgejo-runner
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: homelab
       securityContext:
         # GID 988 = docker group on the host — grants access to /var/run/docker.sock
         supplementalGroups: [988]

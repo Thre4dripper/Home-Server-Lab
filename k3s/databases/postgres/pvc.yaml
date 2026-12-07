@@ -11,6 +11,13 @@ spec:
   storageClassName: ""
   hostPath:
     path: /home/homelab/k3s-volumes/databases/postgres
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

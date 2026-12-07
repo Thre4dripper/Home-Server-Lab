@@ -12,6 +12,13 @@ spec:
   hostPath:
     path: /home/homelab/k3s-volumes/apps/tidefetch/config
     type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
   claimRef:
     name: tidefetch-config
     namespace: downloads

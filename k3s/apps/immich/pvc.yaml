@@ -48,6 +48,13 @@ spec:
   hostPath:
     path: /home/homelab/k3s-volumes/apps/immich/thumbs
     type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
   claimRef:
     name: immich-thumbs
     namespace: media
@@ -80,6 +87,13 @@ spec:
   hostPath:
     path: /home/homelab/k3s-volumes/apps/immich/ml-cache
     type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
   claimRef:
     name: immich-ml-cache
     namespace: media

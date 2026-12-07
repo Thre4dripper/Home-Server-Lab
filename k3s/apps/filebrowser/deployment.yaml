@@ -19,6 +19,8 @@ spec:
       labels:
         app: filebrowser
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: homelab
       containers:
         - name: filebrowser
           image: filebrowser/filebrowser:s6

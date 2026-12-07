@@ -19,6 +19,8 @@ spec:
       labels:
         app: samba
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: homelab
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       containers:

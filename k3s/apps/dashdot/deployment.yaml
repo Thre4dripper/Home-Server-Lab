@@ -18,6 +18,8 @@ spec:
       labels:
         app: dashdot
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: homelab
       runtimeClassName: nvidia
       containers:
         - name: dashdot

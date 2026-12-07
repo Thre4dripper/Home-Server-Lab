@@ -205,6 +205,13 @@ spec:
   hostPath:
     path: ${STORAGE_PATH}/${APP}/data
     type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
   claimRef:
     name: ${APP}-data
     namespace: ${NAMESPACE}
