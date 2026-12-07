@@ -4,35 +4,56 @@ metadata:
   name: forgejo-runner-config
   namespace: git
 data:
-  config.yml: |
+  # large: GitHub-hosted-runner look-alike. The catthehacker "full" images are a
+  # filesystem copy of GitHub's ubuntu runners (~19 GB compressed, pulled on first use).
+  large.yml: |
     log:
       level: info
-
     runner:
-      # Path to the .runner registration file (persisted on PVC)
       file: /data/.runner
-      # Max concurrent jobs this runner will handle
       capacity: 2
       timeout: 3h
-      insecure: false
-      fetch_timeout: 5s
+      fetch_timeout: 30s
       fetch_interval: 2s
-
+      labels:
+        - ubuntu-latest:docker://ghcr.io/catthehacker/ubuntu:full-24.04
+        - ubuntu-24.04:docker://ghcr.io/catthehacker/ubuntu:full-24.04
+        - ubuntu-22.04:docker://ghcr.io/catthehacker/ubuntu:full-22.04
     cache:
-      # Disable built-in cache server — use actions/cache in workflows if needed
-      enabled: false
-
+      enabled: true
+      dir: /data/cache
     container:
-      # Use the host Docker daemon via mounted socket (no DinD)
-      docker_host: "unix:///var/run/docker.sock"
-      network: "bridge"
+      # Empty = a network per job, so `services:` containers resolve by name like on GitHub.
+      network: ""
       privileged: false
-      # Allow any volume mounts in CI jobs
+      # Jobs get the host Docker socket (docker build / compose work like on GitHub).
+      docker_host: automount
       valid_volumes:
         - "**"
+      # Jobs run as the image's `runner` user; --group-add gives it the node's docker GID.
+      # CoreDNS lets jobs reach cluster Services. Two jobs at once must fit the worker.
+      options: "--cpus=4 --memory=5g --group-add 988 --dns=10.43.0.10"
       force_pull: false
-      # Limit CI job containers so they can't starve Forgejo and other k3s pods.
-      # Pi has 4 cores — reserve ~1.5 cores for k3s workloads, give CI the rest.
-      # Memory capped so a runaway job can't OOM the whole node.
-      # CoreDNS as resolver so jobs reach the Forgejo Service like the runner does.
-      options: "--cpus=2 --memory=1g --dns=10.43.0.10"
+
+  # small: quick jobs (lint, notify, scripts). Node is included, so JS actions work.
+  small.yml: |
+    log:
+      level: info
+    runner:
+      file: /data/.runner
+      capacity: 3
+      timeout: 1h
+      fetch_timeout: 30s
+      fetch_interval: 2s
+      labels:
+        - ubuntu-slim:docker://ghcr.io/catthehacker/ubuntu:act-24.04
+    cache:
+      enabled: true
+      dir: /data/cache
+    container:
+      network: ""
+      privileged: false
+      docker_host: "-"
+      valid_volumes: []
+      options: "--cpus=1 --memory=1g --dns=10.43.0.10"
+      force_pull: false
