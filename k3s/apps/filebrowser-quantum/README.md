@@ -2,7 +2,7 @@
 name: "FileBrowser Quantum"
 category: "📁 Files & Storage"
 purpose: "Indexed File Manager"
-description: "Rewrite of FileBrowser with a real search index, multi-source mounts and media previews. The node's home directory plus NAS shares over NFS (media and archives read-write; photos, backups and documents read-only), each an independently scoped source. SQLite index, WebDAV, and optional OnlyOffice document editing."
+description: "Rewrite of FileBrowser with a real search index, multi-source mounts and media previews. The node's home directory plus NAS shares over NFS (media and archives read-write; photos, backups and documents read-only), each an independently scoped source, plus the root filesystem of every machine in the lab over SFTP. SQLite index, WebDAV, and optional OnlyOffice document editing."
 icon: "🗂️"
 namespace: "file-management"
 external_port: "8300"
@@ -16,7 +16,8 @@ components:
   - sealedsecret
 features:
   - "Home directory plus NFS shares: media and archives (read-write), photos, backups and documents (read-only) as separate sources"
-  - "Indexed search across every mounted source"
+  - "Root filesystem of every machine (k3s nodes, hypervisors, Windows) over SFTP, read-write, from any node"
+  - "Indexed search across the home directory and NAS sources"
   - "Video, image, audio and 3D model thumbnails via bundled ffmpeg"
   - "GPU (NVENC) HLS transcoding for videos the browser can't play natively"
   - "WebDAV at /dav — mountable in Finder, rclone or davfs2"
@@ -48,6 +49,7 @@ FileBrowser](#decommissioning-the-old-filebrowser).
 | **Backups** | `/mnt/nas/backups/{restic,proxmox}` | NFS backup shares | read-only |
 | **Documents** | `/mnt/nas/documents` | NFS documents share | read-only |
 | **Archives** | `/mnt/nas/archives` | NFS archives share (long-term dumps) | read-write |
+| **one per machine** | `/mnt/hosts/<machine>` | that machine's `/` (or `C:\`) over SFTP, `hosts` sidecar | read-write, not indexed |
 
 ### NAS shares over NFS
 
@@ -70,14 +72,35 @@ matter there. NFS volumes are not ownership-managed, so nothing is ever chowned.
 - If the NFS server is not up yet, the pod waits in ContainerCreating rather than starting with
   empty sources.
 
-There is deliberately **no source for the host root**. An earlier revision
-mounted `/` read-only as a "System" source; it was dropped. Upstream advises
-against rooting a source at `/` or at anything containing `/var`, and the
-exclusion list needed to make it survivable — `proc`, `sys`, `dev`, `run`,
-`var/lib/{docker,containerd,rancher,kubelet}`, `tmp`, `cache`, `spool` — was
-most of the config file. Reading `/etc` or `/var/log` from a browser is not
-worth an index that large or a pod that can see every secret on the box; use
-`kubectl` or ssh for that.
+### Machine root filesystems over SFTP
+
+Every machine in the lab, including the node Filebrowser runs on, is reached the same way: the
+`hosts` native sidecar (`rclone`, an init container with `restartPolicy: Always`) mounts each
+one over SFTP into a shared `emptyDir`. The mounts live inside the pod, so nothing depends on
+which node it is scheduled on and the nodes need no setup.
+
+- **`config/hosts/rclone.conf`** has one SFTP remote per machine; **`config/hosts/mounts`** maps
+  each remote to the path to expose (`/`, or `/C:/` on Windows). Each needs a matching source
+  in `config.yaml` at `/mnt/hosts/<name>`.
+- `FILEBROWSER_HOSTS_SSH_KEY` and `FILEBROWSER_HOSTS_KNOWN_HOSTS` in `filebrowser-quantum-secret` hold
+  the SSH key and each machine's ed25519 host key, so a changed host key stops that mount instead of trusting it.
+- Each machine authorizes the key as root (an admin user on Windows) with an SFTP-only forced
+  command, so the key cannot open a shell:
+  ```
+  restrict,command="/usr/lib/openssh/sftp-server" ssh-ed25519 AAAA... filebrowser
+  restrict,command="C:\Windows\System32\OpenSSH\sftp-server.exe" ssh-ed25519 AAAA... filebrowser
+  ```
+  On Proxmox, `/etc/pve/priv/authorized_keys` is shared, so one line covers every node.
+- **Not indexed.** A root rule `folderPath: "/"` with `viewable: true` turns indexing off for
+  the source, so `/proc`, `/sys` and container stores are only read when a folder is opened.
+  These sources are browse-only and do not appear in search.
+- **Read-write, as root.** Anyone who can log in to Filebrowser with these sources in scope can
+  change system files on every machine. They are `defaultEnabled: false`, so add them to a user
+  under Settings → User management → Scopes.
+- A machine that is off (the Windows VM) shows an empty folder; its mount retries every 30 s.
+  Writes are staged in the sidecar's cache and uploaded 1 s after the file is closed.
+- Adding a machine: authorize the key there, append its host key to `known_hosts` and reseal,
+  then add a remote, a `mounts` line and a source.
 
 ### Why one source per dataset
 
@@ -109,7 +132,9 @@ the kubelet per pod and need no propagation.
 | `filebrowser-quantum-onlyoffice` | IngressRoute | `office.home.ijlalahmad.dev` |
 | `filebrowser-quantum-data` | PV + PVC | 5Gi, `Retain` — index, activity log, thumbnails |
 | `filebrowser-quantum-config` | ConfigMap | Generated from `config/config.yaml` by kustomize |
-| `filebrowser-quantum-secret` | SealedSecret | Admin password, JWT, TOTP and OnlyOffice keys |
+| `filebrowser-quantum-secret` | SealedSecret | Admin password, JWT, TOTP and OnlyOffice keys; SSH key for the machine mounts |
+| `hosts` (sidecar) | init container | rclone SFTP mounts of every machine, shared with the main container |
+| `filebrowser-quantum-hosts` | ConfigMap | Generated from `config/hosts/` (remotes, mount list, mount script) |
 
 Port `8300` and `files.home.ijlalahmad.dev` are both inherited from the
 decommissioned v1 `filebrowser`. This app ran on `8310` /
@@ -179,6 +204,8 @@ Restarts after that reuse the on-disk index and come up in seconds.
 | `FILEBROWSER_JWT_TOKEN_SECRET` | `auth.key` | Logs everyone out, invalidates API tokens |
 | `FILEBROWSER_TOTP_SECRET` | `auth.totpSecret` | **Every enrolled authenticator breaks** — back this up |
 | `FILEBROWSER_ONLYOFFICE_SECRET` | `integrations.office.secret` | Must match `JWT_SECRET` on the OnlyOffice pod |
+| `FILEBROWSER_HOSTS_SSH_KEY` | `hosts` sidecar (`id_ed25519`) | Authorize the new public key on every machine first |
+| `FILEBROWSER_HOSTS_KNOWN_HOSTS` | `hosts` sidecar (`known_hosts`) | Update when a machine is reinstalled or added |
 
 Both pods read the OnlyOffice secret from the same SealedSecret key, so they
 cannot drift out of sync.

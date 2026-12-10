@@ -47,12 +47,11 @@ server:
   #   /mnt/nas/backups/{restic,proxmox} <- NFS backup shares (read-only)
   #   /mnt/nas/documents        <- NFS documents share   (read-only)
   #   /mnt/nas/archives         <- NFS archives share    (read-write)
+  #   /mnt/hosts/<machine>      <- each machine's / over SFTP (read-write,
+  #                                `hosts` sidecar, see config/hosts/)
   #
-  # There is deliberately NO source for the host root. Upstream advises against
-  # rooting a source at `/` or anything containing /var, and the exclusion list
-  # it needed (proc, sys, dev, run, containerd, kubelet, rancher, docker, tmp,
-  # cache, spool…) was most of this file. Use kubectl or ssh to read /etc.
-  #
+  # The machine roots are not indexed (upstream advises against indexing `/`:
+  # proc, sys, containerd, kubelet…), so they are browse-only and not searchable.
   #
   # Each rule field is a SINGLE string, so excluding five folders means five
   # separate list entries.
@@ -248,6 +247,97 @@ server:
           - folderName: ".fseventsd"
           - folderName: ".Trashes"
           - fileName: ".DS_Store"
+
+    # ── 7-11. Machine root filesystems, read-write ────────────────────────
+    # Mounted over SFTP by the `hosts` sidecar (config/hosts). Browsable but
+    # never indexed: a root rule with viewable: true turns indexing off, so
+    # /proc, /sys and container stores are only read when a folder is opened.
+    # Not granted to new users by default.
+    - path: "/mnt/hosts/homelab"
+      name: "homelab"
+      config:
+        defaultEnabled: false
+        defaultUserScope: "/"
+        createUserDir: false
+        readOnly: false
+        defaultPermissions:
+          view: true
+          download: true
+          modify: true
+          create: true
+          delete: true
+          configured: true
+        rules:
+          - folderPath: "/"
+            viewable: true
+    - path: "/mnt/hosts/k3s-worker"
+      name: "k3s-worker"
+      config:
+        defaultEnabled: false
+        defaultUserScope: "/"
+        createUserDir: false
+        readOnly: false
+        defaultPermissions:
+          view: true
+          download: true
+          modify: true
+          create: true
+          delete: true
+          configured: true
+        rules:
+          - folderPath: "/"
+            viewable: true
+    - path: "/mnt/hosts/pve"
+      name: "pve"
+      config:
+        defaultEnabled: false
+        defaultUserScope: "/"
+        createUserDir: false
+        readOnly: false
+        defaultPermissions:
+          view: true
+          download: true
+          modify: true
+          create: true
+          delete: true
+          configured: true
+        rules:
+          - folderPath: "/"
+            viewable: true
+    - path: "/mnt/hosts/pve-mini"
+      name: "pve-mini"
+      config:
+        defaultEnabled: false
+        defaultUserScope: "/"
+        createUserDir: false
+        readOnly: false
+        defaultPermissions:
+          view: true
+          download: true
+          modify: true
+          create: true
+          delete: true
+          configured: true
+        rules:
+          - folderPath: "/"
+            viewable: true
+    - path: "/mnt/hosts/windows"
+      name: "windows"
+      config:
+        defaultEnabled: false
+        defaultUserScope: "/"
+        createUserDir: false
+        readOnly: false
+        defaultPermissions:
+          view: true
+          download: true
+          modify: true
+          create: true
+          delete: true
+          configured: true
+        rules:
+          - folderPath: "/"
+            viewable: true
 
 
   cacheDir: "/home/filebrowser/data/cache"

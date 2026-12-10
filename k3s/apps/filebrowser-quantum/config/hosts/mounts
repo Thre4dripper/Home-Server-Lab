@@ -1,0 +1,7 @@
+# <remote in rclone.conf> <path on that machine>
+# Each is mounted at /mnt/hosts/<remote> and needs a matching source in config.yaml.
+homelab /
+k3s-worker /
+pve /
+pve-mini /
+windows /C:/

@@ -27,6 +27,39 @@ spec:
         runAsUser: 0
         runAsGroup: 0
       runtimeClassName: nvidia
+      initContainers:
+        # Native sidecar: mounts every machine in config/hosts over SFTP into
+        # the shared `hosts` volume, from whichever node the pod runs on.
+        # FUSE mounts need privileged + Bidirectional to reach the other container.
+        - name: hosts
+          image: rclone/rclone:1.76.1
+          imagePullPolicy: IfNotPresent
+          restartPolicy: Always
+          command: ["/bin/sh", "/etc/rclone/mount.sh"]
+          securityContext:
+            privileged: true
+          startupProbe:
+            exec:
+              command: ["test", "-f", "/tmp/started"]
+            periodSeconds: 2
+            failureThreshold: 30
+          volumeMounts:
+            - name: hosts
+              mountPath: /mnt/hosts
+              mountPropagation: Bidirectional
+            - name: hosts-cache
+              mountPath: /cache
+            - name: hosts-config
+              mountPath: /etc/rclone
+            - name: hosts-ssh
+              mountPath: /etc/rclone/ssh
+              readOnly: true
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
       containers:
         - name: filebrowser-quantum
           # GPU variant: ffmpeg with NVENC/CUDA for HLS transcoding (amd64 only)
@@ -92,6 +125,10 @@ spec:
               readOnly: true
             - name: nas-archives
               mountPath: /mnt/nas/archives
+            # Root filesystems of every machine, mounted by the `hosts` sidecar
+            - name: hosts
+              mountPath: /mnt/hosts
+              mountPropagation: HostToContainer
           livenessProbe:
             httpGet:
               path: /health
@@ -152,3 +189,22 @@ spec:
         - name: nas-archives
           persistentVolumeClaim:
             claimName: filebrowser-quantum-nas-archives
+        - name: hosts
+          emptyDir: {}
+        # rclone stages writes here before uploading them (capped at 5G per machine)
+        - name: hosts-cache
+          emptyDir:
+            sizeLimit: 10Gi
+        - name: hosts-config
+          configMap:
+            name: filebrowser-quantum-hosts
+            defaultMode: 0755
+        - name: hosts-ssh
+          secret:
+            secretName: filebrowser-quantum-secret
+            defaultMode: 0400
+            items:
+              - key: FILEBROWSER_HOSTS_SSH_KEY
+                path: id_ed25519
+              - key: FILEBROWSER_HOSTS_KNOWN_HOSTS
+                path: known_hosts

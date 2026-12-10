@@ -26,3 +26,9 @@ configMapGenerator:
   - name: filebrowser-quantum-config
     files:
       - config/config.yaml
+  # Machines the `hosts` sidecar mounts (rclone.conf, mounts, mount.sh)
+  - name: filebrowser-quantum-hosts
+    files:
+      - config/hosts/rclone.conf
+      - config/hosts/mounts
+      - config/hosts/mount.sh
