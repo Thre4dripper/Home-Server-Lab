@@ -1,0 +1,88 @@
+## Two volumes:
+##   /data   node-local hostPath: covers, app state. Upstream calls writable network
+##           storage unsupported for app data, so this stays local.
+##   /books  the NAS `books` dataset, WRITABLE, split into sibling folders:
+##             raw/      Library Dock root. Books are dropped here; with "Keep
+##                       originals" BookOrbit never moves, edits or deletes them.
+##             library/  the library BookOrbit organises: names, writes metadata
+##                       into files, deletes.
+##           Same mount, so filing an original is a hardlink (no extra space).
+##           Writable NFS is outside upstream's support statement; accepted here:
+##           NFSv4.2 to one ZFS dataset, single writer.
+## The dataset is its own filesystem and needs its own NFS export; the parent
+## /mnt/tank/media mounts (Jellyfin, Filebrowser) do not see into it.
+
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: bookorbit-data
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  hostPath:
+    path: /home/homelab/k3s-volumes/apps/bookorbit/data
+    type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
+  claimRef:
+    name: bookorbit-data
+    namespace: media
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bookorbit-data
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: bookorbit-data
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: bookorbit-books
+spec:
+  capacity:
+    storage: 8Ti
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+    - nfsvers=4.2
+    - hard
+    - noatime
+  nfs:
+    server: 10.10.20.2
+    path: /mnt/tank/media/books
+  claimRef:
+    name: bookorbit-books
+    namespace: media
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bookorbit-books
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ""
+  volumeName: bookorbit-books
+  resources:
+    requests:
+      storage: 8Ti

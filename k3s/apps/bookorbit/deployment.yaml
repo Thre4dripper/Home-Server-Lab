@@ -1,0 +1,185 @@
+## App only. Postgres is the shared k3s/databases/postgres (vchord-postgres
+## pg18, which ships pgvector); role + db `bookorbit` from db-user.sh, and the
+## uuid-ossp/pg_trgm/unaccent/vector extensions pre-created as superuser,
+## since `vector` is not a trusted extension. See README.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bookorbit
+  namespace: media
+  labels:
+    app: bookorbit
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: bookorbit
+  template:
+    metadata:
+      labels:
+        app: bookorbit
+    spec:
+      # A Service named `bookorbit` would inject BOOKORBIT_PORT etc. into the
+      # app's own BOOKORBIT_* config namespace. Env is only what's declared here.
+      enableServiceLinks: false
+      # /data is a hostPath PV pinned to this node.
+      nodeSelector:
+        kubernetes.io/hostname: homelab
+      containers:
+        - name: bookorbit
+          image: ghcr.io/bookorbit/bookorbit:3.12.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+              name: web
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: "3000"
+            - name: TZ
+              value: Asia/Kolkata
+            # Must be the URL browsers and reader apps use (links, OPDS, Kobo).
+            - name: APP_URL
+              value: "https://books.home.ijlalahmad.dev"
+            - name: CLIENT_URL
+              value: "https://books.home.ijlalahmad.dev"
+
+            # ─── Process identity ───────────────────────────────────────────
+            # The image has no USER: the entrypoint starts as root, chowns
+            # /data to PUID:PGID, then su-execs. /books is never chowned, and
+            # NFS mapall makes every access svc-homelab on the NAS anyway.
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            # Heap cap, kept under the container limit to leave room for
+            # ffmpeg/poppler cover extraction. Upstream template says 2048.
+            - name: NODE_MAX_OLD_SPACE_SIZE
+              value: "1024"
+
+            # ─── Library ────────────────────────────────────────────────────
+            # Folder picker starts at the NAS mount.
+            - name: LIBRARY_BROWSE_ROOT
+              value: /books
+            # One NAS dataset at /books, split into sibling folders:
+            #   /books/raw      Library Dock root: drop books here
+            #   /books/library  the library BookOrbit organises
+            # The dock must sit OUTSIDE every library folder (the scanner does
+            # not skip it, so nested it would import every drop twice). Same
+            # mount, so "Keep originals" files a hardlink, not a copy.
+            - name: BOOK_DOCK_PATH
+              value: /books/raw
+
+            # ─── Database (shared Postgres) ─────────────────────────────────
+            - name: POSTGRES_HOST
+              value: postgres.databases.svc.cluster.local
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_USER
+              value: bookorbit
+            - name: POSTGRES_DB
+              value: bookorbit
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bookorbit-secret
+                  key: POSTGRES_PASSWORD
+
+            # ─── App secrets ────────────────────────────────────────────────
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: bookorbit-secret
+                  key: JWT_SECRET
+            # Hardcover's API token is NOT an env var: BookOrbit reads it from its
+            # DB (Settings > Metadata > Providers, and per-user sync settings).
+            # Needed once, to create the admin account on the setup page.
+            - name: SETUP_BOOTSTRAP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: bookorbit-secret
+                  key: SETUP_BOOTSTRAP_TOKEN
+            # Encrypt credentials stored in the DB (SMTP, download clients,
+            # AI providers, migration sources). Losing one makes those saved
+            # credentials unreadable, so they live in the SealedSecret.
+            - name: EMAIL_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: bookorbit-secret
+                  key: EMAIL_ENCRYPTION_KEY
+            - name: BOOK_REQUEST_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: bookorbit-secret
+                  key: BOOK_REQUEST_ENCRYPTION_KEY
+            - name: AI_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: bookorbit-secret
+                  key: AI_ENCRYPTION_KEY
+            - name: MIGRATION_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: bookorbit-secret
+                  key: MIGRATION_ENCRYPTION_KEY
+          # Mirrors upstream compose: read_only, tmpfs /tmp, cap_drop ALL plus
+          # the five caps the root entrypoint needs for chown + su-exec, and
+          # no-new-privileges.
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: books
+              mountPath: /books
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 100m
+            limits:
+              memory: 1536Mi
+              cpu: "2"
+          # Migrations run before the server listens; first start ~30s.
+          startupProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 3000
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 3000
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+      terminationGracePeriodSeconds: 30
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: bookorbit-data
+        - name: books
+          persistentVolumeClaim:
+            claimName: bookorbit-books
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi

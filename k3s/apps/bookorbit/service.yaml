@@ -1,0 +1,16 @@
+## 8220: next free in the 82xx series (jellyfin 8200, tidefetch 8210).
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: bookorbit
+  namespace: media
+spec:
+  type: LoadBalancer
+  selector:
+    app: bookorbit
+  ports:
+    - name: web
+      port: 8220
+      targetPort: 3000
+      protocol: TCP

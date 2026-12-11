@@ -1,0 +1,16 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: bookorbit
+  namespace: media
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`books.home.ijlalahmad.dev`)
+      kind: Rule
+      services:
+        - name: bookorbit
+          port: 8220
+  tls:
+    secretName: wildcard-home-ijlalahmad-dev-tls
