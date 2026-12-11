@@ -64,7 +64,7 @@ k3s/
 | 📊 Monitoring & Stats | Cluster + host observability | Backrest, Dashdot, Portainer |
 | 🏡 Dashboards | Landing pages and service catalogs | Homarr, Homepage |
 | 🤖 Automation | Workflow and smart-home automation | Home Assistant, n8n |
-| 🎬 Media & Entertainment | Streaming and media servers | Immich, Jellyfin |
+| 🎬 Media & Entertainment | Streaming and media servers | BookOrbit, Immich, Jellyfin |
 | 📁 Files & Storage | Persistent file storage and sharing | FileBrowser, FileBrowser Quantum, Samba |
 | 🧲 Downloads | Torrents, downloaders and grabbers | Aria2, BitComet, Tidefetch |
 | 🔐 Security & Secrets | Credential and secret management | Vaultwarden |
@@ -142,10 +142,12 @@ graph LR
 
     subgraph MediaEntertainment["🎬 Media & Entertainment"]
         direction TB
+        bookorbit[📚<br/>BookOrbit]
         immich[📸<br/>Immich]
         jellyfin[🎬<br/>Jellyfin]
-        immich --- jellyfin
+        bookorbit --- immich
     end
+    K3s --> bookorbit
     K3s --> immich
     K3s --> jellyfin
 
@@ -233,6 +235,7 @@ graph LR
 
 | Service | Namespace | Port | Domain | Components |
 |---------|-----------|------|--------|------------|
+| [**📚 BookOrbit**](./apps/bookorbit/) | `media` | `8220` | `books.home.ijlalahmad.dev` | `deployment`, `service`, `ingress`, `pvc`, `sealedsecret` |
 | [**📸 Immich**](./apps/immich/) | `media` | `9100` | `immich.home.ijlalahmad.dev` | `deployment`, `service`, `ingress`, `pvc`, `sealedsecret` |
 | [**🎬 Jellyfin**](./apps/jellyfin/) | `media` | `8200` | `jellyfin.home.ijlalahmad.dev` | `deployment`, `service`, `ingress`, `pvc` |
 
