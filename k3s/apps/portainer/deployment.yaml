@@ -22,7 +22,7 @@ spec:
       serviceAccountName: portainer
       containers:
         - name: portainer
-          image: portainer/portainer-ce:2.45.4
+          image: portainer/portainer-ce:2.45.5
           ports:
             - containerPort: 9000
               name: web

@@ -36,7 +36,7 @@ spec:
               mountPath: /app/config
       containers:
         - name: homepage
-          image: ghcr.io/gethomepage/homepage:v2.9.1
+          image: ghcr.io/gethomepage/homepage:v2.10.0
           ports:
             - containerPort: 3000
           env:
