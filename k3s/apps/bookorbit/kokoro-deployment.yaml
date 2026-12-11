@@ -1,0 +1,80 @@
+## Kokoro TTS: BookOrbit's text-to-speech voice for reading books aloud. An
+## OpenAI-compatible speech API (POST /v1/audio/speech); BookOrbit registers it as
+## a TTS provider pointing at http://bookorbit-kokoro:8880/v1.
+## Shares the homelab node's NVIDIA GPU with Jellyfin through the `nvidia`
+## RuntimeClass (no device plugin, so no exclusive GPU request). Kokoro's 82M
+## model fits in a small slice of the 4 GiB card.
+## TTS in BookOrbit is EPUB-only: PDFs cannot be read aloud.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bookorbit-kokoro
+  namespace: media
+  labels:
+    app: bookorbit-kokoro
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: bookorbit-kokoro
+  template:
+    metadata:
+      labels:
+        app: bookorbit-kokoro
+    spec:
+      enableServiceLinks: false
+      runtimeClassName: nvidia
+      # The GPU is passed through to this node only.
+      nodeSelector:
+        kubernetes.io/hostname: homelab
+      containers:
+        - name: kokoro
+          # cu128 build: the node's driver supports CUDA 13.x, which runs 12.8.
+          image: ghcr.io/remsky/kokoro-fastapi-gpu:v0.10.0-cu128
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8880
+              name: http
+          env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "all"
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: "compute,utility"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              memory: 1Gi
+              cpu: 100m
+            limits:
+              memory: 4Gi
+              cpu: "2"
+          # Model load + warm-up on first start; the probe is upstream's own
+          # compose healthcheck.
+          startupProbe:
+            httpGet:
+              path: /v1/audio/voices
+              port: 8880
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /v1/audio/voices
+              port: 8880
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /v1/audio/voices
+              port: 8880
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3

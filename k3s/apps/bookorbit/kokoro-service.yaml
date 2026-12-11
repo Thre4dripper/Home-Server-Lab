@@ -1,0 +1,16 @@
+## Cluster-internal only: BookOrbit is the sole client, and the API has no auth.
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: bookorbit-kokoro
+  namespace: media
+spec:
+  type: ClusterIP
+  selector:
+    app: bookorbit-kokoro
+  ports:
+    - name: http
+      port: 8880
+      targetPort: 8880
+      protocol: TCP

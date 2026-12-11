@@ -2,7 +2,7 @@
 name: "BookOrbit"
 category: "🎬 Media & Entertainment"
 purpose: "Self-hosted Ebook & Audiobook Library"
-description: "Library and reader for ebooks, audiobooks, comics and PDFs, with OPDS, Kobo and KOReader sync. One NFS dataset holds a raw drop folder and the library BookOrbit organises; originals are hardlinked in and never touched. App state is node-local and metadata lives in the shared Postgres."
+description: "Library and reader for ebooks, audiobooks, comics and PDFs, with OPDS, Kobo and KOReader sync. One NFS dataset holds a raw drop folder and the library BookOrbit organises; originals are hardlinked in and never touched. App state is node-local, metadata lives in the shared Postgres, and a Kokoro TTS voice runs on the node's GPU."
 icon: "📚"
 namespace: "media"
 external_port: "8220"
@@ -18,8 +18,9 @@ features:
   - "Progress, highlights and notes synced across devices, Kobo and KOReader"
   - "Metadata, covers and genres from Google Books, Hardcover, Open Library and more"
   - "Library Dock: drop books in raw/, BookOrbit names and files a hardlink"
+  - "Text-to-speech for EPUBs through a GPU-backed Kokoro voice"
   - "Collections, rule-based Smart Scopes, reading stats and goals"
-resource_usage: "~300MB RAM"
+resource_usage: "~300MB RAM (app) + ~1-2GB (Kokoro)"
 ---
 
 # BookOrbit — Ebook & Audiobook Library
@@ -27,7 +28,7 @@ resource_usage: "~300MB RAM"
 [BookOrbit](https://bookorbit.app/) is a self-hosted library and reader for
 ebooks, audiobooks, comics and PDFs. It fetches metadata and covers, keeps
 reading progress and highlights in sync across the web, the mobile apps, Kobo
-and KOReader.
+and KOReader, and can read EPUBs aloud with a text-to-speech voice.
 
 ## Kubernetes Architecture
 
@@ -36,6 +37,8 @@ and KOReader.
 | `bookorbit` | Deployment | The app. Single replica, `Recreate`, pinned to the node holding `/data` |
 | `bookorbit` | Service | LoadBalancer `8220` → container `3000` |
 | `bookorbit` | IngressRoute | Hosts `books.home.ijlalahmad.dev` on `websecure` |
+| `bookorbit-kokoro` | Deployment | Kokoro TTS on the node's NVIDIA GPU (`nvidia` RuntimeClass) |
+| `bookorbit-kokoro` | Service | ClusterIP `8880`, reachable only from inside the cluster |
 | `bookorbit-data` | PV + PVC | 5Gi hostPath, `Retain`: covers, app state |
 | `bookorbit-books` | PV + PVC | NFS `<pool>/media/books`, writable: `raw/` + `library/` |
 | `bookorbit-secret` | SealedSecret | DB password, JWT secret, setup token, encryption keys |
@@ -92,6 +95,8 @@ node-local hostPath                 → /data   covers, app state
 | `service.yaml` | LoadBalancer on port 8220 |
 | `ingress.yaml` | Traefik IngressRoute + wildcard TLS |
 | `pvc.yaml` | hostPath PV/PVC for `/data`, NFS PV/PVC for `/books` |
+| `kokoro-deployment.yaml` | Kokoro TTS on the GPU |
+| `kokoro-service.yaml` | ClusterIP for Kokoro |
 | `sealedsecret.yaml` | Encrypted secrets (safe to commit) |
 | `secret.yaml` | Plaintext source for the above — **gitignored** |
 | `setup.sh` | Control script + first-time setup notes |
@@ -122,7 +127,13 @@ node-local hostPath                 → /data   covers, app state
 7. **Library Dock**: *Settings > Library Dock* → turn on the library's dock.
    In its settings, enable **Keep originals**, **Join matching books** and
    **Auto-file**. Its drop folder is `raw/_libraries/<Library>/`.
-8. **Hardcover and SMTP** live in the app's database, not in env vars:
+8. **Kokoro**: register it as the TTS provider (run once; idempotent):
+   ```bash
+   kubectl -n media exec deploy/bookorbit -- sh -c \
+     'DATABASE_URL="postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@$POSTGRES_HOST:$POSTGRES_PORT/$POSTGRES_DB" \
+      KOKORO_BASE_URL=http://bookorbit-kokoro:8880/v1 node dist/scripts/register-kokoro-provider.js'
+   ```
+9. **Hardcover and SMTP** live in the app's database, not in env vars:
    - Hardcover: *Settings > Metadata > Providers*, plus *Accounts >
      Hardcover* for sync.
    - SMTP: *Devices > Email*.
@@ -136,6 +147,18 @@ identical. To move a library's files, let BookOrbit do it: set a naming
 pattern and run **Tools > Bulk Rename**. To restructure anyway, take a
 `pg_dump` first; the old rows can be re-linked to the new ones by
 `book_files.file_hash`.
+
+## Kokoro TTS
+
+- **What it does:** reads books aloud through an OpenAI-compatible speech API
+  (`/v1/audio/speech`). In the reader, it's the headphones button.
+- **EPUB only:** BookOrbit's TTS doesn't work on PDFs.
+- **GPU:** it shares the node's NVIDIA GPU with Jellyfin through the `nvidia`
+  RuntimeClass. There's no device plugin, so neither pod reserves the card.
+  It uses about 0.9 GiB of the 4 GiB and runs around 18× faster than real
+  time.
+- **Image:** the `cu128` build. The node's driver supports newer CUDA, which
+  runs 12.8 images.
 
 ## Hardening
 
@@ -183,6 +206,13 @@ name inside the pod:
 ```bash
 kubectl -n media exec deploy/bookorbit -- su-exec 1000:1000 sh -c \
   'cd /books/library && mv "OLD NAME" .tmp && mv .tmp "New Name"'
+```
+
+**Kokoro doesn't start**: check the logs for CUDA errors, and that the
+node's GPU is visible:
+```bash
+kubectl -n media logs deploy/bookorbit-kokoro
+kubectl -n media exec deploy/bookorbit-kokoro -- nvidia-smi
 ```
 
 **Changes don't stick**: ArgoCD runs `selfHeal: true`. Use

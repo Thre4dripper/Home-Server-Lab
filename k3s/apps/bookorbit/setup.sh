@@ -63,4 +63,9 @@ main "$@"
 #    record under the old folder (collections, progress lost). Move files with
 #    Tools > Bulk Rename instead. See README.
 #
-# 5. Hardcover token and SMTP are set in the app (stored in its DB), not env vars.
+# 5. Register Kokoro as the TTS provider (idempotent):
+#      kubectl -n media exec deploy/bookorbit -- sh -c \
+#        'DATABASE_URL="postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@$POSTGRES_HOST:$POSTGRES_PORT/$POSTGRES_DB" \
+#         KOKORO_BASE_URL=http://bookorbit-kokoro:8880/v1 node dist/scripts/register-kokoro-provider.js'
+#
+# 6. Hardcover token and SMTP are set in the app (stored in its DB), not env vars.
