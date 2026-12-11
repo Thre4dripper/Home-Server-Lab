@@ -52,6 +52,10 @@ spec:
             namespace: media
             category: media
             path: k3s/apps/immich
+          - name: bookorbit
+            namespace: media
+            category: media
+            path: k3s/apps/bookorbit
 
           # ── File Management ────────────────────────────────
           # Decommissioned — superseded by `filebrowser-quantum` below, which has
