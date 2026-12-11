@@ -21,7 +21,7 @@ ARG N8N_VERSION=2.49.9
 # ansible/inventory.yml. Renovate will offer newer ones — do not take them ahead
 # of the cluster.
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
-ARG KUBECTL_VERSION=v1.37.3
+ARG KUBECTL_VERSION=v1.37.4
 # renovate: datasource=github-releases depName=helm/helm
 ARG HELM_VERSION=v4.3.3
 # renovate: datasource=github-releases depName=hashicorp/terraform extractVersion=^v?(?<version>.+)$
@@ -33,10 +33,10 @@ ARG YQ_VERSION=v4.54.3
 # became `--version=v1.75.1` and rclone died parsing it as a boolean. Do not
 # "tidy" this back into the naming pattern the other tools use.
 # renovate: datasource=github-releases depName=rclone/rclone
-ARG VERSION_RCLONE=v1.76.0
+ARG VERSION_RCLONE=v1.76.1
 # aws/aws-cli publishes tags but no GitHub releases, hence github-tags.
 # renovate: datasource=github-tags depName=aws/aws-cli extractVersion=^v?(?<version>.+)$
-ARG AWSCLI_VERSION=2.43.4
+ARG AWSCLI_VERSION=2.43.7
 
 # Use bash with pipefail for all RUN commands
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
