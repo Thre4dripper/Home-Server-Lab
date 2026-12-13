@@ -27,7 +27,7 @@ ARG HELM_VERSION=v4.3.3
 # renovate: datasource=github-releases depName=hashicorp/terraform extractVersion=^v?(?<version>.+)$
 ARG TERRAFORM_VERSION=1.17.3
 # renovate: datasource=github-releases depName=mikefarah/yq
-ARG YQ_VERSION=v4.54.3
+ARG YQ_VERSION=v4.55.1
 # NOT named RCLONE_VERSION: rclone reads every RCLONE_* env var as one of its
 # own flags, and docker exposes build ARGs to RUN as env vars — so that name
 # became `--version=v1.75.1` and rclone died parsing it as a boolean. Do not
