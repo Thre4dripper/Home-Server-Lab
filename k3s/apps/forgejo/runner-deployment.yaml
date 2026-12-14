@@ -59,6 +59,12 @@ spec:
             # Job containers run on the node's Docker, outside k3s
             - name: docker-sock
               mountPath: /var/run/docker.sock
+          # A Docker restart on the node leaves a stale socket (0 links); restart to remount
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "[ \"$(stat -c %h /var/run/docker.sock)\" -gt 0 ]"]
+            periodSeconds: 30
+            failureThreshold: 2
           resources:
             requests:
               memory: 64Mi
@@ -136,6 +142,12 @@ spec:
               mountPath: /etc/runner
             - name: docker-sock
               mountPath: /var/run/docker.sock
+          # A Docker restart on the node leaves a stale socket (0 links); restart to remount
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "[ \"$(stat -c %h /var/run/docker.sock)\" -gt 0 ]"]
+            periodSeconds: 30
+            failureThreshold: 2
           resources:
             requests:
               memory: 64Mi
