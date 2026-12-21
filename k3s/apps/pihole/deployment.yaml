@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: pihole
-          image: pihole/pihole:2026.11.0
+          image: pihole/pihole:2026.12.0
           ports:
             # hostPort publishes DNS on the node IP. The node's port 53 must be
             # free: turn off systemd-resolved's stub listener (DNSStubListener=no).
