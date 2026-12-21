@@ -36,7 +36,7 @@ ARG YQ_VERSION=v4.55.1
 ARG VERSION_RCLONE=v1.76.1
 # aws/aws-cli publishes tags but no GitHub releases, hence github-tags.
 # renovate: datasource=github-tags depName=aws/aws-cli extractVersion=^v?(?<version>.+)$
-ARG AWSCLI_VERSION=2.44.3
+ARG AWSCLI_VERSION=2.44.5
 
 # Use bash with pipefail for all RUN commands
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
