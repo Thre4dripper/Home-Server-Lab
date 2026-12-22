@@ -38,7 +38,7 @@ main "$@"
 # 0. Host prep (on the Pi):
 #      findmnt /home/homelab/pendrive          # pendrive MUST be mounted
 #      mkdir -p /home/homelab/pendrive/immich  # media PV is type Directory (fail-closed)
-#    The SD-side dirs (thumbs, ml-cache) are DirectoryOrCreate — kubelet
+#    The local-disk dirs (thumbs, ml-cache, cache) are DirectoryOrCreate — kubelet
 #    creates them automatically.
 #
 # 1. Database (shared cluster Postgres — needs the vchord-enabled image, see

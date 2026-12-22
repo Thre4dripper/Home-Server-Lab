@@ -66,6 +66,9 @@ spec:
             # previews on local disk, over the NFS media
             - name: thumbs
               mountPath: /data/thumbs
+            # v4+ re-downloadable data (reverse geocoding, …) — local disk
+            - name: cache
+              mountPath: /cache
           resources:
             requests:
               memory: 768Mi
@@ -97,3 +100,6 @@ spec:
         - name: thumbs
           persistentVolumeClaim:
             claimName: immich-thumbs
+        - name: cache
+          persistentVolumeClaim:
+            claimName: immich-cache

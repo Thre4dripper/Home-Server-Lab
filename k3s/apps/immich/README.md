@@ -53,13 +53,14 @@ Four cooperating Deployments in the `media` namespace:
 | `immich-media` | NFS PV + PVC | Originals on an NFS share (`hard` mount) |
 | `immich-thumbs` | PV + PVC (10Gi) | Previews — local disk, mounted over `/data/thumbs` |
 | `immich-ml-cache` | PV + PVC (8Gi) | ML models — local disk |
+| `immich-cache` | PV + PVC (2Gi) | Server `/cache` (v4+): re-downloadable data such as reverse geocoding — local disk |
 | `immich-secret` | SealedSecret | `DB_PASSWORD`, `TUNNEL_TOKEN` |
 
 ### GPU
 
 The server (NVENC transcoding) and ML (CUDA) both use `runtimeClassName: nvidia` with `NVIDIA_VISIBLE_DEVICES=all` and no device plugin, so the GPU is shared with other pods instead of being claimed by one. `MACHINE_LEARNING_MODEL_TTL` unloads models after 5 min idle to give the memory back.
 
-**Where is the config volume?** There isn't one — Immich keeps *all* configuration and internal state (settings, users, albums, faces, metadata, job state) in Postgres. The server is stateless apart from `/data`.
+**Where is the config volume?** There isn't one — Immich keeps *all* configuration and internal state (settings, users, albums, faces, metadata, job state) in Postgres. The server is stateless apart from `/data` and `/cache`, which only holds re-downloadable data.
 
 ## Data layout — what lives where
 
@@ -74,6 +75,7 @@ Everything the container sees is under `/data` (never change `IMMICH_MEDIA_LOCAT
 | `profile/` | NFS | flat | User avatars | no | yes (tiny) |
 | `backups/` | NFS | `immich-db-backup-<ts>-<version>-pg<N>.sql.gz` | Immich's own DB dumps — **left disabled**, see below | — | n/a (empty) |
 | ML `/cache` | local disk | model files | Downloaded CLIP/face models (~1 GB) | yes — auto-redownload | no |
+| server `/cache` | local disk | Immich-managed | v4+ re-downloadable data (reverse geocoding first). Unused as of v4.0.1 | yes — auto-redownload | no |
 
 Tiering rationale: previews are the hot path every browse hits → local disk; originals are cold bulk → NFS. `encoded-video/` stays with the originals because transcodes can reach GBs.
 

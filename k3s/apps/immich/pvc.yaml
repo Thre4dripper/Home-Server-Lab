@@ -111,3 +111,44 @@ spec:
   resources:
     requests:
       storage: 8Gi
+---
+# Server /cache (Immich v4+): re-downloadable data such as reverse-geocoding
+# files. Local disk so it survives restarts without re-downloading.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: immich-cache
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  hostPath:
+    path: /home/homelab/k3s-volumes/apps/immich/cache
+    type: DirectoryOrCreate
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [homelab]
+  claimRef:
+    name: immich-cache
+    namespace: media
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: immich-cache
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: immich-cache
+  resources:
+    requests:
+      storage: 2Gi
