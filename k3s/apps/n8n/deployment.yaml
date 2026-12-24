@@ -38,7 +38,7 @@ spec:
           # Renovate tracks this line natively and an upgrade is a reviewable
           # PR here. Never point this at a tag that has not been published —
           # doing so once cost an ImagePullBackOff outage.
-          image: ghcr.io/thre4dripper/n8n-custom:2.49.9@sha256:946c98a0c996d06539f46701bf5af85483e53563f63783644de787020d10b366
+          image: ghcr.io/thre4dripper/n8n-custom:2.49.9@sha256:be73c5a309fc7092f39c4883d0fcc784788a8567258cef5525a387a69c1af562
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5678
