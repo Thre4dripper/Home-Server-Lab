@@ -34,7 +34,7 @@ spec:
       containers:
         - name: kokoro
           # cu128 build: the node's driver supports CUDA 13.x, which runs 12.8.
-          image: ghcr.io/remsky/kokoro-fastapi-gpu:v0.10.0-cu128
+          image: ghcr.io/remsky/kokoro-fastapi-gpu:v0.11.0-cu128
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8880
